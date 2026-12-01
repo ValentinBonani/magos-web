@@ -19,6 +19,7 @@ const NAV = [
   { href: "/admin/estadisticas", label: "Estadísticas" },
   { href: "/admin/productos", label: "Productos" },
   { href: "/admin/categorias", label: "Categorías" },
+  { href: "/admin/editoriales", label: "Editoriales" },
   { href: "/admin/eventos", label: "Eventos" },
   { href: "/admin/configuracion", label: "Configuración" },
 ];

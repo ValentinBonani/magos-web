@@ -148,6 +148,13 @@ Orden acordado: Excel → eventos → stock bajo → estadísticas → clientes 
 - ✅ (2026-11-24) Aviso "Web en construcción" fijo arriba (activable en Configuración,
   migración `0007`); nuevo número de WhatsApp; sección **Juegos de rol** (migración
   `0008`, mismos filtros que juegos de mesa, categorías copiadas de juegos de mesa).
+- 🟡 (2026-11-30) **Precio de adquisición + % de ganancia y Editoriales** (migración
+  `0009_editoriales`, aplicada; arrancó con Devir al 30%): `/admin/editoriales` con %
+  por defecto; en el producto, editorial de la lista, costo y % (precio de venta
+  calculado en `src/lib/pricing.ts`). Excel con columnas "Precio de adquisición" y
+  "% ganancia" (el precio de venta se calcula; solo se usa en productos sin costo) y
+  editoriales en la hoja "Listas". Prueba automática de la importación (5 casos) OK.
+  ⬜ Prueba del dueño.
 
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).

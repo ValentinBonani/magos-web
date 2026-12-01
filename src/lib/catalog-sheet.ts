@@ -1,8 +1,9 @@
 import ExcelJS from "exceljs";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { categories, products, SECTION_LABELS, SECTIONS, type Section } from "@/db/schema";
+import { categories, products, publishers, SECTION_LABELS, SECTIONS, type Section } from "@/db/schema";
 import { formatPrice } from "@/lib/format";
+import { MAX_MARGIN_PERCENT, salePrice } from "@/lib/pricing";
 import { slugify } from "@/lib/slug";
 
 // Catálogo en Excel: exportar, y importar para crear productos nuevos (fila sin ID) o
@@ -22,7 +23,9 @@ const COLUMNS = [
   { key: "name", header: "Nombre", width: 40 },
   { key: "section", header: "Sección", width: 16 },
   { key: "category", header: "Categoría", width: 18 },
-  { key: "price", header: "Precio", width: 12 },
+  { key: "cost", header: "Precio de adquisición", width: 14 },
+  { key: "marginPercent", header: "% ganancia", width: 10 },
+  { key: "price", header: "Precio de venta", width: 14 },
   { key: "stock", header: "Stock", width: 8 },
   { key: "description", header: "Descripción", width: 60 },
   { key: "minPlayers", header: "Jugadores mín", width: 14 },
@@ -41,13 +44,14 @@ function normalize(text: string) {
 // ---------- Exportar ----------
 
 export async function buildCatalogWorkbook() {
-  const [rows, cats] = await Promise.all([
+  const [rows, cats, pubs] = await Promise.all([
     db
       .select({ product: products, section: categories.section, category: categories.name })
       .from(products)
       .innerJoin(categories, eq(categories.id, products.categoryId))
       .orderBy(asc(categories.section), asc(categories.name), asc(products.name)),
     db.select().from(categories).orderBy(asc(categories.section), asc(categories.name)),
+    db.select().from(publishers).orderBy(asc(publishers.name)),
   ]);
 
   const wb = new ExcelJS.Workbook();
@@ -59,6 +63,7 @@ export async function buildCatalogWorkbook() {
   ws.getColumn("id").font = { color: { argb: "FF999999" } };
   ws.getColumn("stockOriginal").hidden = true;
   ws.getColumn("price").numFmt = '"$" #,##0';
+  ws.getColumn("cost").numFmt = '"$" #,##0';
   ws.getColumn("description").alignment = { wrapText: false };
 
   for (const { product: p, section, category } of rows) {
@@ -67,6 +72,8 @@ export async function buildCatalogWorkbook() {
       name: p.name,
       section: SECTION_LABELS[section],
       category,
+      cost: p.cost,
+      marginPercent: p.marginPercent,
       price: p.price,
       stock: p.stock,
       description: p.description,
@@ -87,6 +94,9 @@ export async function buildCatalogWorkbook() {
     { header: "", key: "gap", width: 4 },
     { header: "Secciones", key: "sections", width: 16 },
     { header: "Visible", key: "yesno", width: 8 },
+    { header: "", key: "gap2", width: 4 },
+    { header: "Editorial", key: "publisher", width: 20 },
+    { header: "% ganancia por defecto", key: "publisherMargin", width: 22 },
   ];
   lists.getRow(1).font = { bold: true };
   cats.forEach((c, i) => {
@@ -95,6 +105,10 @@ export async function buildCatalogWorkbook() {
   });
   SECTIONS.forEach((s, i) => (lists.getCell(i + 2, 4).value = SECTION_LABELS[s]));
   ["Sí", "No"].forEach((v, i) => (lists.getCell(i + 2, 5).value = v));
+  pubs.forEach((p, i) => {
+    lists.getCell(i + 2, 7).value = p.name;
+    lists.getCell(i + 2, 8).value = p.marginPercent;
+  });
 
   const lastRow = Math.max(rows.length + 1, 500);
   const colLetter = (key: ColumnKey) => ws.getColumn(key).letter;
@@ -111,6 +125,13 @@ export async function buildCatalogWorkbook() {
       allowBlank: true,
       formulae: [`${LISTS_SHEET}!$E$2:$E$3`],
     };
+    if (pubs.length) {
+      ws.getCell(`${colLetter("publisher")}${r}`).dataValidation = {
+        type: "list",
+        allowBlank: true,
+        formulae: [`${LISTS_SHEET}!$G$2:$G$${pubs.length + 1}`],
+      };
+    }
   }
 
   return Buffer.from(await wb.xlsx.writeBuffer());
@@ -132,6 +153,8 @@ type ProductValues = {
   description: string;
   categoryId: string;
   price: number;
+  cost: number | null;
+  marginPercent: number | null;
   stock: number;
   minPlayers: number | null;
   maxPlayers: number | null;
@@ -184,6 +207,9 @@ async function readRows(file: ArrayBuffer): Promise<ParsedRow[] | { error: strin
   // Las columnas se reconocen por el título (se pueden reordenar o borrar las que no se usan).
   const byHeader = new Map(COLUMNS.map((c) => [normalize(c.header), c.key]));
   byHeader.set("id", "id");
+  // Planillas bajadas antes de que existiera el precio de adquisición.
+  byHeader.set("precio", "price");
+  byHeader.set("costo", "cost");
   const columnOf = new Map<number, ColumnKey>();
   ws.getRow(1).eachCell((cell, col) => {
     const key = byHeader.get(normalize(cellText(cell.value)));
@@ -212,7 +238,9 @@ const FIELD_LABELS: Record<keyof ProductValues, string> = {
   name: "Nombre",
   description: "Descripción",
   categoryId: "Categoría",
-  price: "Precio",
+  cost: "Precio de adquisición",
+  marginPercent: "% ganancia",
+  price: "Precio de venta",
   stock: "Stock",
   minPlayers: "Jugadores mín",
   maxPlayers: "Jugadores máx",
@@ -231,7 +259,12 @@ async function prepareImport(file: ArrayBuffer): Promise<Prepared | { error: str
   const rows = await readRows(file);
   if ("error" in rows) return rows;
 
-  const [existing, cats] = await Promise.all([db.select().from(products), db.select().from(categories)]);
+  const [existing, cats, pubs] = await Promise.all([
+    db.select().from(products),
+    db.select().from(categories),
+    db.select().from(publishers),
+  ]);
+  const publisherByName = new Map(pubs.map((p) => [normalize(p.name), p]));
   const productsById = new Map(existing.map((p) => [p.id, p]));
   const sectionByLabel = new Map<string, Section>(SECTIONS.map((s) => [normalize(SECTION_LABELS[s]), s]));
   const categoryByKey = new Map(cats.map((c) => [`${c.section}|${normalize(c.name)}`, c]));
@@ -283,11 +316,23 @@ async function prepareImport(file: ArrayBuffer): Promise<Prepared | { error: str
         else values.categoryId = category.id;
       }
     }
-    if (has("price")) {
-      const price = parseInteger(cells.price!);
-      if (price === null || Number.isNaN(price) || price < 1) errors.push("El precio tiene que ser un número mayor a 0.");
-      else values.price = price;
+    // Precio: el de venta se calcula con el de adquisición y el % de ganancia (ver más
+    // abajo, después de la editorial). La columna "Precio de venta" solo se usa en
+    // productos viejos que todavía no tienen precio de adquisición.
+    let cost: number | null | undefined;
+    if (has("cost")) {
+      const c = parseInteger(cells.cost!);
+      if (c !== null && (Number.isNaN(c) || c < 1)) errors.push("El precio de adquisición tiene que ser un número mayor a 0.");
+      else cost = c;
     }
+    let margin: number | null | undefined;
+    if (has("marginPercent")) {
+      const m = parseInteger(cells.marginPercent!.replace("%", ""));
+      if (m !== null && (Number.isNaN(m) || m < 0 || m > MAX_MARGIN_PERCENT)) {
+        errors.push(`El % de ganancia tiene que ser un número de 0 a ${MAX_MARGIN_PERCENT}.`);
+      } else margin = m;
+    }
+    const priceCell = has("price") ? parseInteger(cells.price!) : null;
 
     let stockNote: string | null = null;
     if (has("stock")) {
@@ -314,8 +359,41 @@ async function prepareImport(file: ArrayBuffer): Promise<Prepared | { error: str
     }
     if (has("publisher")) {
       const p = cells.publisher!;
-      if (p.length > 80) errors.push("La editorial es muy larga.");
-      else values.publisher = p || null;
+      const known = publisherByName.get(normalize(p));
+      if (!p) values.publisher = null;
+      else if (known) values.publisher = known.name;
+      // Se acepta la que ya tenía el producto aunque no esté en la lista.
+      else if (current?.publisher && normalize(current.publisher) === normalize(p)) values.publisher = current.publisher;
+      else errors.push(`La editorial "${p}" no está cargada: agregala en Editoriales del panel (ver la hoja "Listas").`);
+    }
+
+    let priceNote: string | null = null;
+    const finalPublisher = values.publisher !== undefined ? values.publisher : current?.publisher ?? null;
+    if (cost === null && current?.cost != null) {
+      errors.push("No se puede borrar el precio de adquisición.");
+    }
+    const finalCost = cost ?? current?.cost ?? null;
+    if (finalCost !== null) {
+      const finalMargin =
+        margin ??
+        current?.marginPercent ??
+        (finalPublisher ? publisherByName.get(normalize(finalPublisher))?.marginPercent : undefined);
+      if (finalMargin === undefined || finalMargin === null) {
+        errors.push("Falta el % de ganancia (y la editorial no tiene uno por defecto).");
+      } else {
+        values.cost = finalCost;
+        values.marginPercent = finalMargin;
+        values.price = salePrice(finalCost, finalMargin);
+        if (priceCell !== null && priceCell !== values.price && priceCell !== current?.price) {
+          priceNote = `El precio de venta se calcula con el de adquisición y el % de ganancia: queda en ${formatPrice(values.price)} (no se usa el ${Number.isNaN(priceCell) ? "valor" : formatPrice(priceCell)} de la planilla).`;
+        }
+      }
+    } else if (isNew) {
+      errors.push("Falta el precio de adquisición.");
+    } else if (has("price")) {
+      // Producto viejo sin precio de adquisición: se puede seguir cambiando el de venta.
+      if (priceCell === null || Number.isNaN(priceCell) || priceCell < 1) errors.push("El precio de venta tiene que ser un número mayor a 0.");
+      else values.price = priceCell;
     }
     if (has("visible") && cells.visible) {
       const v = parseYesNo(cells.visible);
@@ -330,7 +408,6 @@ async function prepareImport(file: ArrayBuffer): Promise<Prepared | { error: str
     if (isNew) {
       if (!values.name && !errors.some((e) => e.includes("nombre"))) errors.push("Falta el nombre.");
       if (!values.categoryId && !has("section")) errors.push("Faltan la sección y la categoría.");
-      if (values.price === undefined && !has("price")) errors.push("Falta el precio.");
       if (!values.description && !has("description")) errors.push("Falta la descripción.");
     }
 
@@ -339,6 +416,7 @@ async function prepareImport(file: ArrayBuffer): Promise<Prepared | { error: str
       continue;
     }
     if (stockNote) plan.warnings.push({ row, message: stockNote });
+    if (priceNote) plan.warnings.push({ row, message: priceNote });
 
     if (isNew) {
       const base = slugify(values.name!) || "producto";
@@ -360,6 +438,8 @@ async function prepareImport(file: ArrayBuffer): Promise<Prepared | { error: str
         description: values.description!,
         categoryId: values.categoryId!,
         price: values.price!,
+        cost: values.cost ?? null,
+        marginPercent: values.marginPercent ?? null,
         stock: values.stock ?? 0,
         minPlayers: values.minPlayers ?? null,
         maxPlayers: values.maxPlayers ?? null,
@@ -380,7 +460,8 @@ async function prepareImport(file: ArrayBuffer): Promise<Prepared | { error: str
     const changes: FieldChange[] = [];
     const show = (key: keyof ProductValues, v: unknown) => {
       if (v === null || v === undefined || v === "") return "(vacío)";
-      if (key === "price") return formatPrice(v as number);
+      if (key === "price" || key === "cost") return formatPrice(v as number);
+      if (key === "marginPercent") return `${v}%`;
       if (key === "active") return v ? "Sí" : "No";
       if (key === "categoryId") return categoryName.get(v as string) ?? "?";
       if (key === "description") return `${String(v).slice(0, 40)}${String(v).length > 40 ? "…" : ""}`;

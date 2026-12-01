@@ -6,8 +6,9 @@ import { redirect } from "next/navigation";
 import sharp from "sharp";
 import { z } from "zod";
 import { db } from "@/db";
-import { categories, productImages, products } from "@/db/schema";
+import { categories, productImages, products, publishers } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
+import { MAX_MARGIN_PERCENT, salePrice } from "@/lib/pricing";
 import { slugify } from "@/lib/slug";
 import { PRODUCT_IMAGES_BUCKET } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -77,9 +78,20 @@ const productSchema = z
     name: z.string().trim().min(2, "El nombre es obligatorio.").max(120, "Nombre muy largo."),
     description: z.string().trim().min(1, "La descripción es obligatoria.").max(5000),
     categoryId: z.uuid("Elegí una categoría."),
-    price: z.preprocess(
+    cost: z.preprocess(
       toInt,
-      z.number({ error: "El precio es obligatorio." }).int().min(1, "El precio tiene que ser mayor a 0."),
+      z
+        .number({ error: "El precio de adquisición es obligatorio." })
+        .int()
+        .min(1, "El precio de adquisición tiene que ser mayor a 0."),
+    ),
+    marginPercent: z.preprocess(
+      (v) => (String(v ?? "").trim() === "" ? undefined : Number(v)),
+      z
+        .number({ error: "El % de ganancia es obligatorio." })
+        .int("Tiene que ser un número entero.")
+        .min(0, "No puede ser negativo.")
+        .max(MAX_MARGIN_PERCENT, `Máximo ${MAX_MARGIN_PERCENT}%.`),
     ),
     stock: z.preprocess(
       (v) => toInt(v) ?? 0,
@@ -115,7 +127,8 @@ function parseProductForm(formData: FormData) {
     name: formData.get("name"),
     description: formData.get("description"),
     categoryId: formData.get("categoryId"),
-    price: formData.get("price"),
+    cost: formData.get("cost"),
+    marginPercent: formData.get("marginPercent"),
     stock: formData.get("stock"),
     minPlayers: formData.get("minPlayers"),
     maxPlayers: formData.get("maxPlayers"),
@@ -143,6 +156,33 @@ async function categoryExists(id: string) {
     .limit(1);
   return Boolean(row);
 }
+
+// La editorial tiene que estar en la lista de Editoriales. Al editar, se acepta la que
+// ya tenía el producto aunque no esté en la lista.
+async function publisherAllowed(name: string | undefined, current?: string | null) {
+  if (!name || name === current) return true;
+  const [row] = await db
+    .select({ id: publishers.id })
+    .from(publishers)
+    .where(eq(publishers.name, name))
+    .limit(1);
+  return Boolean(row);
+}
+
+// Datos a guardar: el precio de venta sale del costo y el % de ganancia. Si no hay
+// editorial se guarda null (para poder sacarla al editar).
+function productValues(data: Omit<z.infer<typeof productSchema>, "images">) {
+  return {
+    ...data,
+    publisher: data.publisher ?? null,
+    minPlayers: data.minPlayers ?? null,
+    maxPlayers: data.maxPlayers ?? null,
+    minAge: data.minAge ?? null,
+    price: salePrice(data.cost, data.marginPercent),
+  };
+}
+
+const PUBLISHER_MISSING = { fieldErrors: { publisher: "Esa editorial ya no existe." } };
 
 // Slug único: "catan", "catan-2", "catan-3"...
 async function uniqueSlug(name: string) {
@@ -173,12 +213,13 @@ export async function createProduct(
   if (!(await categoryExists(data.categoryId))) {
     return { fieldErrors: { categoryId: "La categoría ya no existe." } };
   }
+  if (!(await publisherAllowed(data.publisher))) return PUBLISHER_MISSING;
 
   const slug = await uniqueSlug(data.name);
   await db.transaction(async (tx) => {
     const [product] = await tx
       .insert(products)
-      .values({ ...data, slug })
+      .values({ ...productValues(data), slug })
       .returning({ id: products.id });
     await tx
       .insert(productImages)
@@ -202,11 +243,18 @@ export async function updateProduct(
   if (!(await categoryExists(data.categoryId))) {
     return { fieldErrors: { categoryId: "La categoría ya no existe." } };
   }
+  const [current] = await db
+    .select({ publisher: products.publisher })
+    .from(products)
+    .where(eq(products.id, id))
+    .limit(1);
+  if (!current) return { error: "El producto ya no existe." };
+  if (!(await publisherAllowed(data.publisher, current.publisher))) return PUBLISHER_MISSING;
 
   const oldPaths = await db.transaction(async (tx) => {
     const updated = await tx
       .update(products)
-      .set(data)
+      .set(productValues(data))
       .where(eq(products.id, id))
       .returning({ id: products.id });
     if (updated.length === 0) return null;

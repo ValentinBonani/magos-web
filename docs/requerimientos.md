@@ -52,11 +52,21 @@ Repo: https://github.com/ValentinBonani/magos-web
   - Las ventas del local se registran desde el panel (ver Panel de administración).
 
 ### Ficha de producto
-- **Obligatorios:** nombre, fotos (una o más), descripción, categoría, precio.
+- **Obligatorios:** nombre, fotos (una o más), descripción, categoría, precio de
+  adquisición y % de ganancia.
 - **Opcionales:** jugadores mínimos, jugadores máximos, edad mínima, editorial.
 - No hacen falta por ahora: duración, idioma, dificultad.
 - **Sin precio de oferta:** hay un solo precio por producto; para ofertas se baja el
   precio desde el panel.
+- **Precio de venta calculado (2026-11-30):** en el panel se carga el **precio de
+  adquisición** y el **% de ganancia**; el precio de venta = costo + % sobre el costo
+  (costo $10.000 con 30% → $13.000), **sin redondeo**. No se edita a mano.
+  - El % arranca con el **default de la editorial** elegida y se puede cambiar en cada
+    producto. Cambiar el default de una editorial **no** modifica los productos ya
+    cargados.
+  - Los productos cargados antes de esto conservan su precio de venta (costo vacío);
+    al editarlos se pide el costo y desde ahí el precio pasa a ser el calculado.
+- **Editorial:** se elige de la lista de Editoriales del panel (no texto libre).
 
 ### Tipos de producto
 - Juegos de mesa (lo principal).
@@ -148,6 +158,8 @@ el cliente paga). Medidas:
   Supabase y corriendo `scripts/make-admin.mjs <email>`.
 - **Productos:** alta/edición/baja con fotos, stock, precio y demás campos de la ficha.
   Categorías editables.
+- **Editoriales:** alta/edición/baja con nombre y % de ganancia por defecto. Renombrar
+  actualiza sus productos; solo se borra si no tiene productos.
 - **Pedidos:** ver comprobantes, confirmar pagos, confirmar pedidos en efectivo, marcar
   como preparado/enviado/entregado, cancelar (libera stock), bloquear email/teléfono.
 - **Configuración:** porcentajes de descuento por medio de pago.

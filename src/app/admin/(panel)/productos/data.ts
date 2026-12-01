@@ -1,6 +1,6 @@
-import { asc, isNotNull } from "drizzle-orm";
+import { asc } from "drizzle-orm";
 import { db } from "@/db";
-import { categories, products } from "@/db/schema";
+import { categories, publishers } from "@/db/schema";
 
 // Datos que necesita el formulario de producto.
 export async function getProductFormData() {
@@ -10,14 +10,10 @@ export async function getProductFormData() {
       .from(categories)
       .orderBy(asc(categories.name)),
     db
-      .selectDistinct({ publisher: products.publisher })
-      .from(products)
-      .where(isNotNull(products.publisher))
-      .orderBy(asc(products.publisher)),
+      .select({ name: publishers.name, marginPercent: publishers.marginPercent })
+      .from(publishers)
+      .orderBy(asc(publishers.name)),
   ]);
 
-  return {
-    categories: categoryRows,
-    publishers: publisherRows.map((r) => r.publisher!),
-  };
+  return { categories: categoryRows, publishers: publisherRows };
 }

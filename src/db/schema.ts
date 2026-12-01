@@ -52,8 +52,13 @@ export const products = pgTable(
     categoryId: uuid("category_id")
       .notNull()
       .references(() => categories.id, { onDelete: "restrict" }),
-    // Precio en pesos argentinos, sin centavos.
+    // Precio de venta en pesos argentinos, sin centavos. Se calcula al guardar:
+    // costo + marginPercent% (sin redondeo). Los productos cargados antes de que
+    // existiera el costo lo tienen vacío y conservan su precio hasta que se editen.
     price: integer("price").notNull(),
+    // Precio de adquisición (pesos) y porcentaje de ganancia sobre el costo.
+    cost: integer("cost"),
+    marginPercent: integer("margin_percent"),
     stock: integer("stock").notNull().default(0),
     minPlayers: integer("min_players"),
     maxPlayers: integer("max_players"),
@@ -74,10 +79,31 @@ export const products = pgTable(
     index("products_created_at_idx").on(t.createdAt),
     check("products_price_positive", sql`${t.price} > 0`),
     check("products_stock_non_negative", sql`${t.stock} >= 0`),
+    check("products_cost_positive", sql`${t.cost} is null or ${t.cost} > 0`),
+    check(
+      "products_margin_range",
+      sql`${t.marginPercent} is null or ${t.marginPercent} between 0 and 1000`,
+    ),
     check(
       "products_players_range",
       sql`${t.minPlayers} is null or ${t.maxPlayers} is null or ${t.minPlayers} <= ${t.maxPlayers}`,
     ),
+  ],
+).enableRLS();
+
+// Editoriales: lista para elegir en el producto y % de ganancia por defecto. El
+// producto guarda el nombre (products.publisher); al renombrar se actualiza.
+export const publishers = pgTable(
+  "publishers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    marginPercent: integer("margin_percent").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("publishers_name_idx").on(sql`lower(${t.name})`),
+    check("publishers_margin_range", sql`${t.marginPercent} between 0 and 1000`),
   ],
 ).enableRLS();
 
@@ -267,6 +293,7 @@ export const blockedContacts = pgTable(
 
 export type Category = typeof categories.$inferSelect;
 export type Product = typeof products.$inferSelect;
+export type Publisher = typeof publishers.$inferSelect;
 export type ProductImage = typeof productImages.$inferSelect;
 export type Order = typeof orders.$inferSelect;
 export type OrderItem = typeof orderItems.$inferSelect;
