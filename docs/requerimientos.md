@@ -186,6 +186,10 @@ el cliente paga). Medidas:
 - **Estadísticas:** ventas por período (hoy, semana, mes, rango; total, cantidad, ticket
   promedio; web/mostrador), más vendidos (unidades y plata) y gráfico de ventas por día.
   (Por medio de pago no hace falta en las estadísticas.)
+  - **Ganancia (2026-11-30):** lo cobrado (con el descuento por medio de pago, sin
+    envío) menos el precio de adquisición que tenía el producto al venderse (queda
+    guardado en cada venta). Las ventas de productos sin costo cargado no se cuentan y
+    se avisa cuánto quedó afuera.
   Definido (2026-11-24): cuentan los pedidos web **cobrados** (pagado, listo para
   retirar, entregado; un efectivo confirmado cuenta recién al marcarlo pagado/entregado)
   y las ventas del mostrador no anuladas. Cada venta va por la **fecha del pedido**.

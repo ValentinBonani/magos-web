@@ -216,6 +216,9 @@ export const orderItems = pgTable(
     productId: uuid("product_id").references(() => products.id, { onDelete: "set null" }),
     name: text("name").notNull(),
     unitPrice: integer("unit_price").notNull(),
+    // Precio de adquisición del producto al momento de la venta (para calcular la
+    // ganancia). Vacío en ventas de productos sin costo cargado.
+    unitCost: integer("unit_cost"),
     quantity: integer("quantity").notNull(),
   },
   (t) => [

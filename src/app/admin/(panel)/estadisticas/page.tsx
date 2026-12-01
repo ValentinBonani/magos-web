@@ -10,6 +10,7 @@ import {
   argentinaToday,
   PERIODS,
   productSales,
+  profitSummary,
   resolvePeriod,
   salesChart,
   salesSummary,
@@ -51,6 +52,7 @@ function StatTile(props: {
   prevLabel: string;
   web: string;
   mostrador: string;
+  note?: string;
 }) {
   return (
     <Card>
@@ -61,6 +63,7 @@ function StatTile(props: {
         <p className="pt-1 text-xs text-muted-foreground">
           Web {props.web} · Mostrador {props.mostrador}
         </p>
+        {props.note && <p className="text-xs text-amber-700">{props.note}</p>}
       </CardContent>
     </Card>
   );
@@ -118,9 +121,11 @@ export default async function StatsPage({ searchParams }: PageProps<"/admin/esta
   const today = argentinaToday();
   const period = resolvePeriod(params, today);
 
-  const [summary, prev, chart, products] = await Promise.all([
+  const [summary, prev, profit, prevProfit, chart, products] = await Promise.all([
     salesSummary(period.from, period.to),
     salesSummary(period.prevFrom, period.prevTo),
+    profitSummary(period.from, period.to),
+    profitSummary(period.prevFrom, period.prevTo),
     salesChart(period.from, period.to),
     productSales(period.from, period.to),
   ]);
@@ -179,7 +184,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/admin/esta
         ), comparado con {period.prevLabel}.
       </p>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile
           title="Total vendido"
           value={formatPrice(summary.all.amount)}
@@ -188,6 +193,20 @@ export default async function StatsPage({ searchParams }: PageProps<"/admin/esta
           prevLabel={period.prevLabel}
           web={formatPrice(summary.web.amount)}
           mostrador={formatPrice(summary.mostrador.amount)}
+        />
+        <StatTile
+          title="Ganancia"
+          value={formatPrice(profit.all.profit)}
+          now={profit.all.profit}
+          before={prevProfit.all.profit}
+          prevLabel={period.prevLabel}
+          web={formatPrice(profit.web.profit)}
+          mostrador={formatPrice(profit.mostrador.profit)}
+          note={
+            profit.all.uncovered > 0
+              ? `No incluye ${formatPrice(profit.all.uncovered)} vendidos de productos sin precio de adquisición.`
+              : undefined
+          }
         />
         <StatTile
           title="Ventas"

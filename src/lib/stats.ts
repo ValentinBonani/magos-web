@@ -175,6 +175,35 @@ export async function salesSummary(from: string, to: string): Promise<Summary> {
   };
 }
 
+// Ganancia = lo cobrado por cada renglón (con el descuento del pedido) menos el precio
+// de adquisición que tenía el producto al venderse. Los renglones sin costo (productos
+// cargados antes de que existiera, o ventas anteriores) no se cuentan: `uncovered` es
+// lo vendido en esos renglones.
+export type ProfitTotals = { profit: number; uncovered: number };
+export type ProfitSummary = Record<Channel | "all", ProfitTotals>;
+
+export async function profitSummary(from: string, to: string): Promise<ProfitSummary> {
+  const charged = sql`round(${orderItems.unitPrice} * ${orderItems.quantity} * (100 - ${orders.discountPercent}) / 100.0)`;
+  const rows = await db
+    .select({
+      channel: orders.channel,
+      profit: sql<number>`coalesce(sum(${charged} - ${orderItems.unitCost} * ${orderItems.quantity}) filter (where ${orderItems.unitCost} is not null), 0)::int`,
+      uncovered: sql<number>`coalesce(sum(${charged}) filter (where ${orderItems.unitCost} is null), 0)::int`,
+    })
+    .from(orderItems)
+    .innerJoin(orders, sql`${orders.id} = ${orderItems.orderId}`)
+    .where(soldBetween(from, to))
+    .groupBy(orders.channel);
+  const get = (c: Channel) => rows.find((r) => r.channel === c) ?? { profit: 0, uncovered: 0 };
+  const web = get("web");
+  const mostrador = get("mostrador");
+  return {
+    web: { profit: web.profit, uncovered: web.uncovered },
+    mostrador: { profit: mostrador.profit, uncovered: mostrador.uncovered },
+    all: { profit: web.profit + mostrador.profit, uncovered: web.uncovered + mostrador.uncovered },
+  };
+}
+
 // Más de 3 meses: el gráfico agrupa por mes en lugar de por día.
 const MAX_DAILY_BARS = 92;
 

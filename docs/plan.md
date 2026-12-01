@@ -154,7 +154,11 @@ Orden acordado: Excel → eventos → stock bajo → estadísticas → clientes 
   calculado en `src/lib/pricing.ts`). Excel con columnas "Precio de adquisición" y
   "% ganancia" (el precio de venta se calcula; solo se usa en productos sin costo) y
   editoriales en la hoja "Listas". Prueba automática de la importación (5 casos) OK.
-  ⬜ Prueba del dueño.
+  ✅ Probado por el dueño (2026-11-30).
+- 🟡 (2026-11-30) **Ganancia en Estadísticas** (migración `0010_costo_en_ventas`,
+  aplicada: `order_items.unit_cost` se guarda al vender). Tarjeta "Ganancia" con
+  comparación y web/mostrador (`profitSummary` en `src/lib/stats.ts`); descuenta el
+  descuento por medio de pago; avisa lo vendido sin costo. ⬜ Prueba del dueño.
 
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).

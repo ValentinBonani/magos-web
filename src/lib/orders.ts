@@ -98,7 +98,7 @@ function mergeLines(lines: CartLine[]) {
 // en el mostrador se puede vender un producto oculto en la web.
 async function priceItems(quantities: Map<string, number>, { allowHidden = false } = {}) {
   const rows = await db
-    .select({ id: products.id, name: products.name, price: products.price, stock: products.stock, active: products.active })
+    .select({ id: products.id, name: products.name, price: products.price, cost: products.cost, stock: products.stock, active: products.active })
     .from(products)
     .where(inArray(products.id, [...quantities.keys()]));
   const byId = new Map(rows.map((r) => [r.id, r]));
@@ -113,7 +113,7 @@ async function priceItems(quantities: Map<string, number>, { allowHidden = false
           : `De "${product.name}" quedan ${product.stock} unidades.`,
       );
     }
-    return { productId, name: product.name, unitPrice: product.price, quantity };
+    return { productId, name: product.name, unitPrice: product.price, unitCost: product.cost, quantity };
   });
 }
 

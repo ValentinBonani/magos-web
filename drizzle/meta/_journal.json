@@ -71,6 +71,13 @@
       "when": 1796092399810,
       "tag": "0009_editoriales",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796093088378,
+      "tag": "0010_costo_en_ventas",
+      "breakpoints": true
     }
   ]
 }
