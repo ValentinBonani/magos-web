@@ -166,6 +166,10 @@ Orden acordado: Excel → eventos → stock bajo → estadísticas → clientes 
 - 🟡 (2026-12-06) **Sección Accesorios** (migración `0011_accesorios`, aplicada): en el
   menú después de Pokémon, filtra solo por categoría. ⬜ Crear categorías desde el
   panel y prueba del dueño.
+- 🟡 (2026-12-06) **Menú de la tienda con grupos**: "Juegos ▾" y "TCG ▾" (`nav.ts`,
+  `main-nav.tsx`). **Panel con barra lateral** (`admin/(panel)/sidebar.tsx`): fija a la
+  izquierda en escritorio, agrupada en Ventas / Catálogo / Web; en celular, detrás del
+  botón de tres rayitas. ⬜ Prueba del dueño.
 
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).
