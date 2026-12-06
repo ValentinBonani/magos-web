@@ -33,7 +33,7 @@ export function ThemeToggle({ className }: { className?: string }) {
     } catch {}
   }
 
-  // El ícono se elige por CSS (clase `dark`), así coincide desde el primer pintado.
+  // El ícono se elige por CSS (modo de la página), así coincide desde el primer pintado.
   return (
     <button
       type="button"
@@ -45,8 +45,8 @@ export function ThemeToggle({ className }: { className?: string }) {
         className,
       )}
     >
-      <Sun className="hidden size-5 dark:block" aria-hidden="true" />
-      <Moon className="size-5 dark:hidden" aria-hidden="true" />
+      <Sun className="hidden size-5 theme-dark:block" aria-hidden="true" />
+      <Moon className="size-5 theme-dark:hidden" aria-hidden="true" />
     </button>
   );
 }

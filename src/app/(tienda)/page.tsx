@@ -19,12 +19,15 @@ export default async function Home() {
 
   return (
     <div className="space-y-12">
-      <section className="flex flex-col items-center gap-6 rounded-2xl bg-gradient-to-b from-primary/10 to-transparent px-4 py-10 text-center sm:py-14">
-        <Logo priority className="h-auto w-full max-w-xs sm:max-w-sm" />
-        <p className="max-w-md text-lg text-muted-foreground">{SITE.tagline}.</p>
-        <Link href="/juegos-de-mesa" className={buttonVariants({ size: "lg" })}>
-          Ver juegos de mesa
-        </Link>
+      {/* En modo oscuro: degradé de blanco a violeta, con colores de modo claro (logo). */}
+      <section className="flex flex-col items-center gap-6 rounded-2xl bg-gradient-to-b from-primary/10 to-transparent px-4 py-10 text-center sm:py-14 dark:from-white dark:to-[var(--brand-violet-light)]">
+        <div className="light contents">
+          <Logo priority className="h-auto w-full max-w-xs sm:max-w-sm" />
+          <p className="max-w-md text-lg text-muted-foreground">{SITE.tagline}.</p>
+          <Link href="/juegos-de-mesa" className={buttonVariants({ size: "lg" })}>
+            Ver juegos de mesa
+          </Link>
+        </div>
       </section>
 
       <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">

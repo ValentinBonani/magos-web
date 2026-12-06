@@ -85,10 +85,10 @@ Repo: https://github.com/ValentinBonani/magos-web
 - **Modo oscuro (2026-12-06):** en la tienda y en el panel. Sigue la preferencia del
   sistema; si no se detecta, arranca en oscuro. Botón sol/luna en la cabecera para
   cambiarlo a mano (se recuerda en el navegador). Estilo "mágico": grises oscuros con
-  un toque violeta; botones y links en violeta claro (#A88CC0). Logo: versión clara
-  generada a partir del original (provisoria; el dueño puede conseguir un logo oficial
-  para fondo oscuro). Fotos de productos: en oscuro van dentro de un marco. Los emails
-  no cambian.
+  un toque violeta; botones y links en violeta claro (#A88CC0). Logo: siempre el
+  original sobre fondo claro: la cabecera (tienda y panel) queda clara también en modo
+  oscuro, y en la portada (y el login del panel) va sobre un degradé de blanco a
+  violeta. Fotos de productos: en oscuro van dentro de un marco. Los emails no cambian.
 - **Categorías:** cada sección de productos tiene categorías, que se crean y editan desde
   el panel. Propuesta inicial:
   - Juegos de mesa: Estrategia, Familiares, Party, Cartas, Infantiles, Cooperativos

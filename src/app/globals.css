@@ -2,7 +2,11 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/* dark: aplica en modo oscuro, salvo dentro de zonas forzadas a claro (clase .light,
+   ej. la cabecera, donde el logo necesita fondo claro). theme-dark: solo mira el modo
+   de la página (para el ícono del botón de tema, que vive en la cabecera). */
+@custom-variant dark (&:where(.dark, .dark *):not(:where(.light, .light *)));
+@custom-variant theme-dark (&:where(.dark, .dark *));
 
 @theme inline {
   --color-background: var(--background);
@@ -50,7 +54,8 @@
 
 /* Colores de marca Magos del Sur (del logo, convertido de CMYK con su perfil ICC):
    violeta #835CA3, violeta claro #A88CC0, negro #1D1D1B */
-:root {
+:root,
+.light {
   --brand-violet: #835ca3;
   --brand-violet-light: #a88cc0;
   --brand-black: #1d1d1b;
@@ -86,6 +91,11 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+}
+
+.light {
+  color-scheme: light;
+  color: var(--foreground);
 }
 
 /* Modo oscuro "mágico": grises oscuros con un toque del violeta de la marca (tono 305).

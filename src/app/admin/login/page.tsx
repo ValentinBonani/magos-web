@@ -11,7 +11,9 @@ export default async function LoginPage() {
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-12">
-      <Logo className="h-auto w-48" priority />
+      <div className="rounded-2xl p-4 dark:bg-gradient-to-b dark:from-white dark:to-[var(--brand-violet-light)]">
+        <Logo className="h-auto w-48" priority />
+      </div>
       <LoginForm />
     </main>
   );

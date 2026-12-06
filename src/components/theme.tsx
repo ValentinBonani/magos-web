@@ -1,5 +1,4 @@
 import Image from "next/image";
-import { cn } from "@/lib/utils";
 
 // Modo oscuro: clase `dark` en <html>. Se elige así:
 // 1) lo que el visitante eligió con el botón (localStorage "theme");
@@ -13,27 +12,17 @@ export function ThemeScript() {
   return <script dangerouslySetInnerHTML={{ __html: themeScript }} />;
 }
 
-// Logo con versión clara para el modo oscuro (public/logo-dark.png, generado con
-// scripts/make-logo-dark.mjs). Se muestran por CSS para no depender de JS.
+// El logo tiene negro (y es semitransparente): siempre va sobre fondo claro. En modo
+// oscuro las zonas donde aparece se fuerzan a claro (clase .light o degradé).
 export function Logo({ className, priority }: { className?: string; priority?: boolean }) {
   return (
-    <>
-      <Image
-        src="/logo.png"
-        alt="Magos del Sur"
-        width={1200}
-        height={812}
-        priority={priority}
-        className={cn(className, "dark:hidden")}
-      />
-      <Image
-        src="/logo-dark.png"
-        alt="Magos del Sur"
-        width={1200}
-        height={812}
-        priority={priority}
-        className={cn(className, "hidden dark:block")}
-      />
-    </>
+    <Image
+      src="/logo.png"
+      alt="Magos del Sur"
+      width={1200}
+      height={812}
+      priority={priority}
+      className={className}
+    />
   );
 }
