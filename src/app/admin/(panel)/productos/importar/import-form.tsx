@@ -20,7 +20,7 @@ export function ImportForm() {
 
   if (state.step === "done") {
     return (
-      <div className="space-y-3 rounded-xl border border-green-300 bg-green-50 p-4">
+      <div className="space-y-3 rounded-xl border border-green-300 dark:border-green-800 bg-green-50 dark:bg-green-950/40 p-4">
         <p>
           <b>Listo.</b> Se crearon {state.created} productos y se actualizaron {state.updated}.
         </p>
@@ -92,7 +92,7 @@ export function ImportForm() {
           )}
 
           {plan.warnings.length > 0 && (
-            <section className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm">
+            <section className="space-y-2 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 text-sm">
               <h2 className="font-semibold">Para tener en cuenta</h2>
               <ul className="space-y-1">
                 {plan.warnings.map((w, i) => (

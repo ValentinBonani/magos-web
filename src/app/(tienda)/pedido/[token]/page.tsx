@@ -23,8 +23,8 @@ function Box({ tone = "default", children }: { tone?: "default" | "warning" | "s
     <section
       className={cn(
         "space-y-3 rounded-xl border p-4",
-        tone === "warning" && "border-amber-300 bg-amber-50",
-        tone === "success" && "border-green-300 bg-green-50",
+        tone === "warning" && "border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40",
+        tone === "success" && "border-green-300 dark:border-green-800 bg-green-50 dark:bg-green-950/40",
       )}
     >
       {children}
@@ -234,7 +234,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/pe
           ))}
         </ul>
         {order.discountAmount > 0 && (
-          <div className="flex justify-between border-t pt-2 text-sm text-green-700">
+          <div className="flex justify-between border-t pt-2 text-sm text-green-700 dark:text-green-400">
             <span>Descuento {order.discountPercent}%</span>
             <span>− {formatPrice(order.discountAmount)}</span>
           </div>

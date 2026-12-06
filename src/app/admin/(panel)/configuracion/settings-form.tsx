@@ -81,7 +81,7 @@ export function SettingsForm(props: {
             </span>
           </label>
           {state.error && <p className="text-sm text-destructive">{state.error}</p>}
-          {state.ok && <p className="text-sm text-green-700">Guardado.</p>}
+          {state.ok && <p className="text-sm text-green-700 dark:text-green-400">Guardado.</p>}
           <Button type="submit" disabled={pending}>
             {pending ? "Guardando…" : "Guardar"}
           </Button>

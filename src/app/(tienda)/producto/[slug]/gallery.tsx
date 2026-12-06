@@ -11,17 +11,20 @@ export function Gallery({ images, name, soldOut }: { images: string[]; name: str
 
   return (
     <div className="space-y-3">
-      <div className="relative aspect-square overflow-hidden rounded-2xl border bg-white">
-        {current && (
-          <Image
-            src={productImageUrl(current)}
-            alt={name}
-            fill
-            priority
-            sizes="(min-width: 768px) 50vw, 100vw"
-            className={cn("object-contain", soldOut && "opacity-60")}
-          />
-        )}
+      {/* En modo oscuro la foto (fondo blanco) va dentro de un marco. */}
+      <div className="relative aspect-square overflow-hidden rounded-2xl border bg-white dark:bg-card dark:p-3">
+        <div className="relative size-full overflow-hidden bg-white dark:rounded-xl dark:ring-1 dark:ring-primary/40">
+          {current && (
+            <Image
+              src={productImageUrl(current)}
+              alt={name}
+              fill
+              priority
+              sizes="(min-width: 768px) 50vw, 100vw"
+              className={cn("object-contain", soldOut && "opacity-60")}
+            />
+          )}
+        </div>
         {soldOut && (
           <span className="absolute inset-x-0 top-5 bg-[var(--brand-black)]/85 py-2 text-center text-lg font-semibold tracking-wide text-white uppercase">
             Agotado

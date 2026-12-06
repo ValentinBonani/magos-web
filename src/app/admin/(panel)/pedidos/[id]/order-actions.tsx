@@ -120,7 +120,7 @@ export function OrderActions({ id, channel, status, paymentMethod, cancellable, 
         ))}
 
       {state.error && <p className="text-sm text-destructive">{state.error}</p>}
-      {state.ok && <p className="text-sm text-green-700">{state.ok}</p>}
+      {state.ok && <p className="text-sm text-green-700 dark:text-green-400">{state.ok}</p>}
     </div>
   );
 }

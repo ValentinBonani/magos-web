@@ -63,7 +63,7 @@ export default async function ProductPage({ params }: PageProps<"/producto/[slug
           {soldOut ? (
             <p className="font-medium text-destructive">Agotado</p>
           ) : (
-            <p className="font-medium text-green-700">
+            <p className="font-medium text-green-700 dark:text-green-400">
               {product.stock === 1 ? "¡Última unidad!" : "Disponible"}
             </p>
           )}

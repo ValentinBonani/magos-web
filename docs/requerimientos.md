@@ -74,11 +74,21 @@ Repo: https://github.com/ValentinBonani/magos-web
   juegos de mesa (jugadores, edad, editorial). Arrancó con una copia de sus categorías.
 - **Magic: The Gathering** y **Pokémon**: sobres/packs y mazos armados. Los mazos son
   siempre de Magic o Pokémon (no hay sección de mazos aparte).
+- **Accesorios (2026-12-06):** sección aparte (folios, dados, protectores, etc.); las
+  categorías las crea el dueño desde el panel. Filtra solo por categoría, como Magic y
+  Pokémon.
 - **Sin variantes:** si un juego tiene otra versión (ej. otro idioma), se carga como un
   producto aparte y la diferencia se aclara en el título o la descripción.
 
 ### Estructura del sitio
-- **Menú principal:** Juegos de mesa · Juegos de rol · Magic · Pokémon · Eventos · Nosotros · Contacto.
+- **Menú principal:** Juegos de mesa · Juegos de rol · Magic · Pokémon · Accesorios · Eventos · Nosotros · Contacto.
+- **Modo oscuro (2026-12-06):** en la tienda y en el panel. Sigue la preferencia del
+  sistema; si no se detecta, arranca en oscuro. Botón sol/luna en la cabecera para
+  cambiarlo a mano (se recuerda en el navegador). Estilo "mágico": grises oscuros con
+  un toque violeta; botones y links en violeta claro (#A88CC0). Logo: versión clara
+  generada a partir del original (provisoria; el dueño puede conseguir un logo oficial
+  para fondo oscuro). Fotos de productos: en oscuro van dentro de un marco. Los emails
+  no cambian.
 - **Categorías:** cada sección de productos tiene categorías, que se crean y editan desde
   el panel. Propuesta inicial:
   - Juegos de mesa: Estrategia, Familiares, Party, Cartas, Infantiles, Cooperativos

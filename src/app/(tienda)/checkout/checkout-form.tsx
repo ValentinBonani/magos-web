@@ -203,7 +203,7 @@ export function CheckoutForm({ transferDiscount, cashDiscount, mercadoPagoEnable
             <span>{formatPrice(totals.subtotal)}</span>
           </div>
           {totals.discountAmount > 0 && (
-            <div className="flex justify-between text-green-700">
+            <div className="flex justify-between text-green-700 dark:text-green-400">
               <span>Descuento {totals.discountPercent}%</span>
               <span>− {formatPrice(totals.discountAmount)}</span>
             </div>

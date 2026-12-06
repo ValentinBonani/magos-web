@@ -210,7 +210,7 @@ export function CounterForm({
             <span>{formatPrice(totals.subtotal)}</span>
           </div>
           {totals.discountAmount > 0 && (
-            <div className="flex justify-between text-green-700">
+            <div className="flex justify-between text-green-700 dark:text-green-400">
               <span>Descuento {totals.discountPercent}%</span>
               <span>− {formatPrice(totals.discountAmount)}</span>
             </div>
@@ -227,7 +227,7 @@ export function CounterForm({
 
         {result.error && <p className="text-sm text-destructive">{result.error}</p>}
         {result.sale && (
-          <p className="text-sm text-green-700">
+          <p className="text-sm text-green-700 dark:text-green-400">
             Venta{" "}
             <Link href={`/admin/pedidos/${result.sale.id}`} className="underline">
               #{result.sale.number}

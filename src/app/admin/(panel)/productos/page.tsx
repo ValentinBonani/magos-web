@@ -182,7 +182,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
                     {p.stock === 0 ? (
                       <span className="text-destructive">Agotado</span>
                     ) : p.stock <= LOW_STOCK_THRESHOLD ? (
-                      <span className="font-medium text-amber-600">{p.stock}</span>
+                      <span className="font-medium text-amber-600 dark:text-amber-400">{p.stock}</span>
                     ) : (
                       p.stock
                     )}

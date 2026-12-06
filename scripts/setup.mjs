@@ -44,6 +44,7 @@ const CATEGORIES = {
   "juegos-de-rol": ["Estrategia", "Familiares", "Party", "Cartas", "Infantiles", "Cooperativos"],
   magic: ["Sobres", "Mazos"],
   pokemon: ["Sobres", "Mazos"],
+  accesorios: ["Folios", "Dados"],
 };
 
 const slugify = (s) =>

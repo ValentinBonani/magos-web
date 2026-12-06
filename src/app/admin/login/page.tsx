@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import { Logo } from "@/components/theme";
 import { redirect } from "next/navigation";
 import { getAdmin } from "@/lib/auth";
 import { LoginForm } from "./login-form";
@@ -11,14 +11,7 @@ export default async function LoginPage() {
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-12">
-      <Image
-        src="/logo.png"
-        alt="Magos del Sur"
-        width={1200}
-        height={812}
-        className="h-auto w-48"
-        priority
-      />
+      <Logo className="h-auto w-48" priority />
       <LoginForm />
     </main>
   );

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import { Logo } from "@/components/theme";
+import { ThemeToggle } from "@/components/theme-toggle";
 import Link from "next/link";
 import { count, inArray } from "drizzle-orm";
 import { buttonVariants } from "@/components/ui/button";
@@ -36,13 +37,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/admin">) {
       <header className="border-b bg-background">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <Link href="/admin" className="flex items-center gap-2">
-            <Image
-              src="/logo.png"
-              alt="Magos del Sur"
-              width={1200}
-              height={812}
-              className="h-9 w-auto"
-            />
+            <Logo className="h-9 w-auto" />
             <span className="text-sm font-medium text-muted-foreground">
               Panel
             </span>
@@ -69,6 +64,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/admin">) {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
+            <ThemeToggle />
             <span className="hidden text-sm text-muted-foreground sm:inline">
               {admin.email}
             </span>

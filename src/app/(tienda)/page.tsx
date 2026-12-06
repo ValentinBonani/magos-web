@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { Logo } from "@/components/theme";
 import Link from "next/link";
 import { ProductGrid } from "@/components/store/product-card";
 import { buttonVariants } from "@/components/ui/button";
@@ -11,6 +11,7 @@ const SECTION_BLURBS: Record<(typeof SECTIONS)[number], string> = {
   "juegos-de-rol": "Manuales, aventuras, dados y accesorios para rolear.",
   magic: "Sobres y mazos de Magic: The Gathering.",
   pokemon: "Sobres y mazos de Pokémon TCG.",
+  accesorios: "Folios, dados, protectores y más.",
 };
 
 export default async function Home() {
@@ -19,21 +20,14 @@ export default async function Home() {
   return (
     <div className="space-y-12">
       <section className="flex flex-col items-center gap-6 rounded-2xl bg-gradient-to-b from-primary/10 to-transparent px-4 py-10 text-center sm:py-14">
-        <Image
-          src="/logo.png"
-          alt="Magos del Sur"
-          width={1200}
-          height={812}
-          priority
-          className="h-auto w-full max-w-xs sm:max-w-sm"
-        />
+        <Logo priority className="h-auto w-full max-w-xs sm:max-w-sm" />
         <p className="max-w-md text-lg text-muted-foreground">{SITE.tagline}.</p>
         <Link href="/juegos-de-mesa" className={buttonVariants({ size: "lg" })}>
           Ver juegos de mesa
         </Link>
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {SECTIONS.map((s) => (
           <Link
             key={s}

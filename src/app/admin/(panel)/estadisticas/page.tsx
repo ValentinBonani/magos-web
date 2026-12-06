@@ -32,7 +32,7 @@ function Change({ now, before, prevLabel }: { now: number; before: number; prevL
     return <p className="text-xs text-muted-foreground">Sin ventas en {prevLabel}</p>;
   }
   const pct = Math.round(((now - before) / before) * 100);
-  const tone = pct > 0 ? "text-green-700" : pct < 0 ? "text-red-700" : "text-muted-foreground";
+  const tone = pct > 0 ? "text-green-700 dark:text-green-400" : pct < 0 ? "text-red-700 dark:text-red-400" : "text-muted-foreground";
   return (
     <p className="text-xs text-muted-foreground">
       <span className={`font-medium ${tone}`}>
@@ -63,7 +63,7 @@ function StatTile(props: {
         <p className="pt-1 text-xs text-muted-foreground">
           Web {props.web} · Mostrador {props.mostrador}
         </p>
-        {props.note && <p className="text-xs text-amber-700">{props.note}</p>}
+        {props.note && <p className="text-xs text-amber-700 dark:text-amber-400">{props.note}</p>}
       </CardContent>
     </Card>
   );

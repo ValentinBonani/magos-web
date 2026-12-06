@@ -48,7 +48,7 @@ export function CartView() {
             <li key={productId} className="flex gap-3 p-3 sm:gap-4">
               <Link
                 href={`/producto/${product.slug}`}
-                className="relative size-20 shrink-0 overflow-hidden rounded-lg border bg-white"
+                className="relative size-20 shrink-0 overflow-hidden rounded-lg border bg-white dark:border-2 dark:border-primary/40"
               >
                 {product.image && (
                   <Image

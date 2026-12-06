@@ -63,7 +63,7 @@ export function AddToCart({ productId, stock }: { productId: string; stock: numb
       )}
       {added && (
         <p className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-green-700">✓ Agregado al carrito.</span>
+          <span className="text-green-700 dark:text-green-400">✓ Agregado al carrito.</span>
           <Link href="/carrito" className={buttonVariants({ variant: "link", className: "h-auto px-0" })}>
             Ver carrito
           </Link>

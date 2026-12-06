@@ -159,6 +159,13 @@ Orden acordado: Excel → eventos → stock bajo → estadísticas → clientes 
   aplicada: `order_items.unit_cost` se guarda al vender). Tarjeta "Ganancia" con
   comparación y web/mostrador (`profitSummary` en `src/lib/stats.ts`); descuenta el
   descuento por medio de pago; avisa lo vendido sin costo. ⬜ Prueba del dueño.
+- 🟡 (2026-12-06) **Modo oscuro** (tienda y panel): clase `dark` en <html> puesta por
+  un script en <head> (`src/components/theme.tsx`) antes de pintar; botón en
+  `theme-toggle.tsx`; paleta en `globals.css` (`.dark`); logo claro
+  `public/logo-dark.png` (`scripts/make-logo-dark.mjs`). ⬜ Prueba del dueño.
+- 🟡 (2026-12-06) **Sección Accesorios** (migración `0011_accesorios`, aplicada): en el
+  menú después de Pokémon, filtra solo por categoría. ⬜ Crear categorías desde el
+  panel y prueba del dueño.
 
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).

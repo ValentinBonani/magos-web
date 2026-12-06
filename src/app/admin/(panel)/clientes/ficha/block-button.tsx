@@ -9,7 +9,7 @@ export function BlockCustomerButton({ email }: { email: string }) {
   const [state, setState] = useState<BlockCustomerState>({});
   const [pending, startTransition] = useTransition();
 
-  if (state.ok) return <p className="text-sm text-green-700">{state.ok}</p>;
+  if (state.ok) return <p className="text-sm text-green-700 dark:text-green-400">{state.ok}</p>;
 
   return confirming ? (
     <div className="space-y-2 rounded-lg border border-destructive/40 p-3 text-sm">

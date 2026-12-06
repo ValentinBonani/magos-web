@@ -78,6 +78,13 @@
       "when": 1796093088378,
       "tag": "0010_costo_en_ventas",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796598784356,
+      "tag": "0011_accesorios",
+      "breakpoints": true
     }
   ]
 }
