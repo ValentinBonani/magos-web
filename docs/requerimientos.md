@@ -81,13 +81,13 @@ Repo: https://github.com/ValentinBonani/magos-web
   producto aparte y la diferencia se aclara en el título o la descripción.
 
 ### Estructura del sitio
-- **Menú principal:** Juegos de mesa · Juegos de rol · Magic · Pokémon · Accesorios · Eventos · Nosotros · Contacto.
+- **Menú principal:** Juegos ▾ (Juegos de mesa, Juegos de rol) · TCG ▾ (Magic, Pokémon) · Accesorios · Eventos · Nosotros · Contacto. Los grupos se despliegan al pasar el mouse (2026-12-06).
 - **Modo oscuro (2026-12-06):** en la tienda y en el panel. Sigue la preferencia del
   sistema; si no se detecta, arranca en oscuro. Botón sol/luna en la cabecera para
   cambiarlo a mano (se recuerda en el navegador). Estilo "mágico": grises oscuros con
   un toque violeta; botones y links en violeta claro (#A88CC0). Logo: versión clara
   generada a partir del original (provisoria; el dueño puede conseguir un logo oficial
-  para fondo oscuro). Fotos de productos: en oscuro van dentro de un marco. Los emails
+  para fondo oscuro). Fotos de productos: en oscuro van en un recuadro blanco con margen, sin borde. Los emails
   no cambian.
 - **Categorías:** cada sección de productos tiene categorías, que se crean y editan desde
   el panel. Propuesta inicial:

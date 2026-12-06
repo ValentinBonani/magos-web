@@ -16,7 +16,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
       {/* Cuadrado fijo; la foto entra entera (sin recortar la caja) sobre fondo blanco.
           En modo oscuro el fondo blanco va dentro de un marco, para que no sea un bloque. */}
       <div className="relative aspect-square bg-white dark:bg-transparent dark:p-2">
-        <div className="relative size-full overflow-hidden bg-white dark:rounded-lg dark:ring-1 dark:ring-primary/40">
+        <div className="relative size-full overflow-hidden bg-white dark:rounded-lg">
           {product.image && (
             <Image
               src={productImageUrl(product.image)}

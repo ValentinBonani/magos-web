@@ -19,7 +19,7 @@ export function StoreHeader() {
           <ThemeToggle />
           <CartButton />
         </div>
-        <SearchBox className="order-last w-full sm:order-none sm:ml-auto sm:w-64" />
+        <SearchBox className="order-last w-full sm:order-none sm:ml-auto sm:w-64 lg:w-52 xl:w-64" />
       </div>
     </header>
   );
