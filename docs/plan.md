@@ -161,9 +161,8 @@ Orden acordado: Excel → eventos → stock bajo → estadísticas → clientes 
   descuento por medio de pago; avisa lo vendido sin costo. ⬜ Prueba del dueño.
 - 🟡 (2026-12-06) **Modo oscuro** (tienda y panel): clase `dark` en <html> puesta por
   un script en <head> (`src/components/theme.tsx`) antes de pintar; botón en
-  `theme-toggle.tsx`; paleta en `globals.css` (`.dark`). Zonas forzadas a claro con la
-  clase `.light` (cabeceras, por el logo); `dark:` no aplica dentro de ellas
-  (`theme-dark:` sí). ⬜ Prueba del dueño.
+  `theme-toggle.tsx`; paleta en `globals.css` (`.dark`); logo claro
+  `public/logo-dark.png` (`scripts/make-logo-dark.mjs`). ⬜ Prueba del dueño.
 - 🟡 (2026-12-06) **Sección Accesorios** (migración `0011_accesorios`, aplicada): en el
   menú después de Pokémon, filtra solo por categoría. ⬜ Crear categorías desde el
   panel y prueba del dueño.
