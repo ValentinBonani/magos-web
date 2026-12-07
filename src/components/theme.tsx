@@ -13,8 +13,9 @@ export function ThemeScript() {
   return <script dangerouslySetInnerHTML={{ __html: themeScript }} />;
 }
 
-// Logo con versión clara para el modo oscuro (public/logo-dark.png, generado con
-// scripts/make-logo-dark.mjs). Se muestran por CSS para no depender de JS.
+// Logo con versión para el modo oscuro (public/logo-oscuro.png, generado desde el logo
+// oficial assets/logo-dark.jpg con scripts/make-logo-dark.mjs). Se muestran por CSS
+// para no depender de JS.
 export function Logo({ className, priority }: { className?: string; priority?: boolean }) {
   return (
     <>
@@ -27,10 +28,10 @@ export function Logo({ className, priority }: { className?: string; priority?: b
         className={cn(className, "dark:hidden")}
       />
       <Image
-        src="/logo-dark.png"
+        src="/logo-oscuro.png"
         alt="Magos del Sur"
         width={1200}
-        height={812}
+        height={810}
         priority={priority}
         className={cn(className, "hidden dark:block")}
       />
