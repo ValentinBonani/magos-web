@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import Image from "next/image";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +25,27 @@ import { requireAdmin } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
 import { countLowStock, LOW_STOCK_THRESHOLD, lowStockCondition } from "@/lib/low-stock";
 import { productImageUrl } from "@/lib/storage";
+import { AutoSubmitSelect } from "./auto-submit-select";
+
+const ORDERS = {
+  nombre: "Nombre (A → Z)",
+  "nombre-desc": "Nombre (Z → A)",
+  recientes: "Más recientes primero",
+} as const;
+type Order = keyof typeof ORDERS;
+const DEFAULT_ORDER: Order = "nombre";
+
+// Orden alfabético sin distinguir mayúsculas ni acentos, ignorando signos del principio
+// ("¿Quién fue?" va con la Q).
+const nameKey = sql`regexp_replace(extensions.unaccent(lower(${products.name})), '^[^[:alnum:]]+', '')`;
+const ORDER_BY = {
+  nombre: [asc(nameKey)],
+  "nombre-desc": [desc(nameKey)],
+  recientes: [desc(products.createdAt)],
+} satisfies Record<Order, unknown[]>;
+
+const selectClass =
+  "h-8 rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 export default async function ProductsPage({ searchParams }: PageProps<"/admin/productos">) {
   await requireAdmin();
@@ -34,8 +55,13 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
     ? (params.seccion as Section)
     : undefined;
   const lowStock = params.stock === "bajo";
+  const publisher = typeof params.editorial === "string" && params.editorial ? params.editorial : undefined;
+  const order: Order =
+    typeof params.orden === "string" && Object.hasOwn(ORDERS, params.orden)
+      ? (params.orden as Order)
+      : DEFAULT_ORDER;
 
-  const [rows, lowStockCount] = await Promise.all([
+  const [rows, lowStockCount, publisherRows] = await Promise.all([
     db
     .select({
       id: products.id,
@@ -60,17 +86,27 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
           : undefined,
         section ? eq(categories.section, section) : undefined,
         lowStock ? lowStockCondition : undefined,
+        publisher ? eq(products.publisher, publisher) : undefined,
       ),
     )
-    .orderBy(...(lowStock ? [asc(products.stock), asc(products.name)] : [desc(products.createdAt)])),
+    .orderBy(...ORDER_BY[order]),
     countLowStock(),
+    // Editoriales que tienen productos (incluye las que ya no están en la lista).
+    db
+      .selectDistinct({ name: products.publisher })
+      .from(products)
+      .where(isNotNull(products.publisher))
+      .orderBy(asc(products.publisher)),
   ]);
+  const publisherNames = publisherRows.map((r) => r.name!);
 
   const filterHref = (s?: Section, low = lowStock) => {
     const sp = new URLSearchParams();
     if (q) sp.set("q", q);
     if (s) sp.set("seccion", s);
     if (low) sp.set("stock", "bajo");
+    if (publisher) sp.set("editorial", publisher);
+    if (order !== DEFAULT_ORDER) sp.set("orden", order);
     const qs = sp.toString();
     return `/admin/productos${qs ? `?${qs}` : ""}`;
   };
@@ -100,13 +136,33 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <form className="flex gap-2">
+        <form className="flex flex-wrap gap-2">
           {section && <input type="hidden" name="seccion" value={section} />}
           {lowStock && <input type="hidden" name="stock" value="bajo" />}
           <Input name="q" defaultValue={q} placeholder="Buscar por nombre…" className="w-56" />
           <button type="submit" className={buttonVariants({ variant: "outline" })}>
             Buscar
           </button>
+          <AutoSubmitSelect
+            name="editorial"
+            defaultValue={publisher ?? ""}
+            aria-label="Editorial"
+            className={selectClass}
+          >
+            <option value="">Todas las editoriales</option>
+            {publisherNames.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </AutoSubmitSelect>
+          <AutoSubmitSelect name="orden" defaultValue={order} aria-label="Orden" className={selectClass}>
+            {Object.entries(ORDERS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </AutoSubmitSelect>
         </form>
         <div className="flex flex-wrap gap-1">
           <Link
@@ -138,7 +194,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
 
       {rows.length === 0 ? (
         <p className="py-12 text-center text-muted-foreground">
-          {lowStock && !q && !section ? "No hay productos visibles con stock bajo." : q || section || lowStock ? "No hay productos con ese filtro." : "Todavía no cargaste productos."}
+          {lowStock && !q && !section && !publisher ? "No hay productos visibles con stock bajo." : q || section || lowStock || publisher ? "No hay productos con ese filtro." : "Todavía no cargaste productos."}
         </p>
       ) : (
         <div className="overflow-x-auto rounded-lg border">

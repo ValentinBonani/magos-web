@@ -176,6 +176,10 @@ Orden acordado: Excel → eventos → stock bajo → estadísticas → clientes 
   Filtro "Duración" en juegos de mesa y de rol (`src/lib/duration.ts`). En el
   formulario, jugadores/edad/duración solo para esas secciones (`isGameSection` en el
   esquema). ⬜ Prueba del dueño.
+- 🟡 (2026-12-07) **Panel › Productos: filtro por editorial y orden** (A→Z por defecto,
+  Z→A, más recientes). El orden alfabético ignora mayúsculas, acentos y signos del
+  principio. Se combinan con buscador, sección y stock bajo (el de stock bajo ya no
+  ordena por stock). ⬜ Prueba del dueño.
 
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).
