@@ -1,6 +1,8 @@
 import { eq } from "drizzle-orm";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { buttonVariants } from "@/components/ui/button";
 import { db } from "@/db";
 import { events } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
@@ -20,7 +22,16 @@ export default async function EditEventPage({ params }: PageProps<"/admin/evento
     <div className="max-w-2xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">Editar evento</h1>
-        <DeleteEventButton id={event.id} title={event.title} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/eventos/${event.slug}`}
+            target="_blank"
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            Ver en la web
+          </Link>
+          <DeleteEventButton id={event.id} title={event.title} />
+        </div>
       </div>
       <EventForm
         action={updateEvent.bind(null, event.id)}

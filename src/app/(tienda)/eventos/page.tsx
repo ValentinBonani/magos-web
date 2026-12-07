@@ -1,50 +1,52 @@
 import { asc, desc, gte, lt } from "drizzle-orm";
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import { connection } from "next/server";
 import { db } from "@/db";
 import { events, type Event } from "@/db/schema";
+import { STILL_UPCOMING_MS } from "@/lib/events";
 import { formatLongDateTime } from "@/lib/format";
-import { instagramUrl, SITE, whatsappUrl } from "@/lib/site";
+import { instagramUrl, SITE } from "@/lib/site";
 import { productImageUrl } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Eventos — Magos del Sur" };
 
-// Un evento sigue como "próximo" hasta 6 horas después de empezar (no tiene hora de fin).
-const STILL_UPCOMING_MS = 6 * 60 * 60 * 1000;
 const PAST_LIMIT = 12;
 
+// Tarjeta del listado: toda la tarjeta lleva a la página del evento.
 function EventCard({ event, past = false }: { event: Event; past?: boolean }) {
   return (
-    <article className={cn("overflow-hidden rounded-xl border", past && "opacity-75")}>
-      {event.imagePath && (
-        <div className="relative aspect-[2/1] bg-muted">
-          <Image
-            src={productImageUrl(event.imagePath)}
-            alt=""
-            fill
-            sizes="(min-width: 768px) 768px, 100vw"
-            className="object-cover"
-          />
-        </div>
+    <Link
+      href={`/eventos/${event.slug}`}
+      className={cn(
+        "group block overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md",
+        past && "opacity-75 hover:opacity-100",
       )}
-      <div className="space-y-2 p-4">
-        <p className="text-sm font-medium text-primary first-letter:uppercase">{formatLongDateTime(event.startsAt)} hs</p>
-        <h2 className="text-xl font-semibold">{event.title}</h2>
-        <p className="whitespace-pre-line text-muted-foreground">{event.description}</p>
-        {!past && (
-          <a
-            href={whatsappUrl(`¡Hola! Quería consultar por el evento "${event.title}".`)}
-            target="_blank"
-            rel="noopener"
-            className="inline-block text-sm text-primary hover:underline"
-          >
-            Consultar por WhatsApp
-          </a>
+    >
+      <article>
+        {event.imagePath && (
+          <div className="relative aspect-[2/1] bg-muted">
+            <Image
+              src={productImageUrl(event.imagePath)}
+              alt=""
+              fill
+              sizes="(min-width: 640px) 600px, 100vw"
+              className="object-cover"
+            />
+          </div>
         )}
-      </div>
-    </article>
+        <div className="space-y-2 p-4">
+          <p className="text-sm font-medium text-primary first-letter:uppercase">
+            {formatLongDateTime(event.startsAt)} hs
+          </p>
+          <h2 className="text-lg font-semibold group-hover:underline">{event.title}</h2>
+          <p className="line-clamp-3 whitespace-pre-line text-muted-foreground">{event.description}</p>
+          <span className="inline-block text-sm font-medium text-primary">Ver más →</span>
+        </div>
+      </article>
+    </Link>
   );
 }
 
@@ -61,8 +63,9 @@ async function getEvents() {
 export default async function EventsPage() {
   const [upcoming, past] = await getEvents();
 
+  // Columna de 600 px: tarjetas ~22% más chicas que el ancho de contenido de antes (768).
   return (
-    <div className="mx-auto max-w-3xl space-y-8">
+    <div className="mx-auto max-w-[600px] space-y-8">
       <h1 className="text-3xl font-semibold">Eventos</h1>
 
       {upcoming.length === 0 ? (

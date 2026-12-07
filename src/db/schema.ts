@@ -273,6 +273,9 @@ export const events = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     title: text("title").notNull(),
+    // Para la URL de su página (/eventos/<slug>): título + fecha, ej.
+    // "torneo-commander-2026-12-14". Se arma al crearlo y no cambia (links compartidos).
+    slug: text("slug").notNull().unique(),
     description: text("description").notNull(),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     // Foto opcional, en el bucket "product-images".

@@ -180,6 +180,10 @@ Orden acordado: Excel → eventos → stock bajo → estadísticas → clientes 
   Z→A, más recientes). El orden alfabético ignora mayúsculas, acentos y signos del
   principio. Se combinan con buscador, sección y stock bajo (el de stock bajo ya no
   ordena por stock). ⬜ Prueba del dueño.
+- 🟡 (2026-12-07) **Página de cada evento** `/eventos/[slug]` (migración
+  `0013_eventos_slug`, aplicada: `events.slug` = título + fecha, se arma al crear en
+  `src/lib/events.ts`). El listado linkea a cada evento; el panel tiene "Ver en la web".
+  ⬜ Prueba del dueño.
 
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).

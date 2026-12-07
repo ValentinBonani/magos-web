@@ -7,6 +7,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { events } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
+import { uniqueEventSlug } from "@/lib/events";
 import { fromArgentinaInputValue } from "@/lib/format";
 import { PRODUCT_IMAGES_BUCKET } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -52,7 +53,8 @@ export async function createEvent(_prev: EventFormState, formData: FormData): Pr
   const parsed = parse(formData);
   if (!parsed.success) return validationError(parsed.error);
   const { images, ...data } = parsed.data;
-  await db.insert(events).values({ ...data, imagePath: images[0] ?? null });
+  const slug = await uniqueEventSlug(data.title, data.startsAt);
+  await db.insert(events).values({ ...data, slug, imagePath: images[0] ?? null });
   revalidatePath("/eventos");
   redirect("/admin/eventos?guardado=1");
 }

@@ -105,6 +105,11 @@ Repo: https://github.com/ValentinBonani/magos-web
 - **Datos:** título, descripción, fecha y hora (obligatorios); imagen (opcional).
 - **Sin inscripción desde la web:** si hace falta, se maneja por mensajería.
 - **Orden:** arriba los próximos eventos; más abajo una sección de eventos pasados.
+- **Página de cada evento (2026-12-07):** al hacer clic en un evento se abre su página
+  (`/eventos/<título>-<fecha>`, ej. `/eventos/torneo-de-magic-2026-12-14`) con la foto
+  entera, la descripción completa y, si es próximo, el lugar y "Consultar por WhatsApp".
+  En el listado se muestra un resumen de la descripción. El link no cambia si se edita
+  el evento.
 
 ### Listado, búsqueda y filtros
 - **Orden por defecto:** lo último que se cargó aparece primero.
