@@ -2,13 +2,20 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { DURATION_FILTERS } from "@/lib/duration";
 
 type Props = {
   basePath: string;
   categories: { slug: string; name: string }[];
   publishers: string[];
   showGameFilters: boolean;
-  current: { categoria?: string; editorial?: string; jugadores?: string; edad?: string };
+  current: {
+    categoria?: string;
+    editorial?: string;
+    jugadores?: string;
+    edad?: string;
+    duracion?: string;
+  };
 };
 
 const PLAYER_OPTIONS = Array.from({ length: 10 }, (_, i) => i + 1);
@@ -38,7 +45,7 @@ export function Filters({ basePath, categories, publishers, showGameFilters, cur
         e.preventDefault();
         apply(e.currentTarget);
       }}
-      className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+      className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
     >
       <label className="space-y-1 text-sm">
         <span className="font-medium">Categoría</span>
@@ -73,6 +80,18 @@ export function Filters({ basePath, categories, publishers, showGameFilters, cur
               {AGE_OPTIONS.map((n) => (
                 <option key={n} value={n}>
                   Para {n} años o más
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">Duración</span>
+            <select name="duracion" defaultValue={current.duracion ?? ""} className={selectClass}>
+              <option value="">Cualquiera</option>
+              {Object.entries(DURATION_FILTERS).map(([value, { label }]) => (
+                <option key={value} value={value}>
+                  {label}
                 </option>
               ))}
             </select>

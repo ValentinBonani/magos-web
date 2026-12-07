@@ -27,15 +27,24 @@ function playersText(min: number | null, max: number | null) {
   return null;
 }
 
+function durationText(min: number | null, max: number | null) {
+  if (min && max) return min === max ? `${min} min` : `${min} a ${max} min`;
+  if (min) return `${min} min`;
+  if (max) return `Hasta ${max} min`;
+  return null;
+}
+
 export default async function ProductPage({ params }: PageProps<"/producto/[slug]">) {
   const product = await getProductBySlug((await params).slug);
   if (!product) notFound();
 
   const soldOut = product.stock === 0;
   const players = playersText(product.minPlayers, product.maxPlayers);
+  const duration = durationText(product.minDuration, product.maxDuration);
   const specs = [
     players && { label: "Jugadores", value: players },
     product.minAge && { label: "Edad", value: `${product.minAge}+ años` },
+    duration && { label: "Duración", value: duration },
     product.publisher && { label: "Editorial", value: product.publisher },
   ].filter(Boolean) as { label: string; value: string }[];
 

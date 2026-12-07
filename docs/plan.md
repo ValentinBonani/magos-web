@@ -170,6 +170,12 @@ Orden acordado: Excel → eventos → stock bajo → estadísticas → clientes 
   `main-nav.tsx`). **Panel con barra lateral** (`admin/(panel)/sidebar.tsx`): fija a la
   izquierda en escritorio, agrupada en Ventas / Catálogo / Web; en celular, detrás del
   botón de tres rayitas. ⬜ Prueba del dueño.
+- 🟡 (2026-12-07) **Duración de partida** (migración `0012_duracion`, aplicada):
+  duración mín./máx. en minutos, opcional, en el formulario del producto, la ficha
+  ("Duración: 30 a 60 min") y el Excel (columnas "Duración mín/máx (minutos)").
+  Filtro "Duración" en juegos de mesa y de rol (`src/lib/duration.ts`). En el
+  formulario, jugadores/edad/duración solo para esas secciones (`isGameSection` en el
+  esquema). ⬜ Prueba del dueño.
 
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).

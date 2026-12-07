@@ -2,6 +2,7 @@ import { and, asc, count, desc, eq, gte, isNotNull, lte, sql, type SQL } from "d
 import { cache } from "react";
 import { db } from "@/db";
 import { categories, productImages, products, type Section } from "@/db/schema";
+import { DURATION_FILTERS, type DurationFilter } from "@/lib/duration";
 
 // Consultas de la tienda pública. Solo muestran productos visibles (active).
 
@@ -51,9 +52,18 @@ export type ProductFilters = {
   publisher?: string;
   players?: number; // "¿para cuántos jugadores?"
   age?: number; // "para X años o más"
+  duration?: DurationFilter;
   q?: string;
   page?: number;
 };
+
+// Filtro de duración: se compara con lo que puede llegar a durar (la máxima, o la mínima si no hay máxima).
+// Los productos sin duración no aparecen al filtrar.
+function durationCondition(filter: DurationFilter) {
+  const length = sql`coalesce(${products.maxDuration}, ${products.minDuration})`;
+  const f: { max?: number; over?: number } = DURATION_FILTERS[filter];
+  return f.max !== undefined ? sql`${length} <= ${f.max}` : sql`${length} > ${f.over}`;
+}
 
 export async function listProducts(filters: ProductFilters) {
   const conditions: (SQL | undefined)[] = [
@@ -65,6 +75,7 @@ export async function listProducts(filters: ProductFilters) {
     filters.players ? lte(products.minPlayers, filters.players) : undefined,
     filters.players ? gte(products.maxPlayers, filters.players) : undefined,
     filters.age ? lte(products.minAge, filters.age) : undefined,
+    filters.duration ? durationCondition(filters.duration) : undefined,
     filters.q ? nameMatches(filters.q) : undefined,
   ];
   const where = and(...conditions);
@@ -142,6 +153,8 @@ export const getProductBySlug = cache(async (slug: string) => {
       minPlayers: products.minPlayers,
       maxPlayers: products.maxPlayers,
       minAge: products.minAge,
+      minDuration: products.minDuration,
+      maxDuration: products.maxDuration,
       publisher: products.publisher,
       section: categories.section,
       categoryName: categories.name,

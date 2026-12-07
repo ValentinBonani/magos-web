@@ -54,8 +54,9 @@ Repo: https://github.com/ValentinBonani/magos-web
 ### Ficha de producto
 - **Obligatorios:** nombre, fotos (una o más), descripción, categoría, precio de
   adquisición y % de ganancia.
-- **Opcionales:** jugadores mínimos, jugadores máximos, edad mínima, editorial.
-- No hacen falta por ahora: duración, idioma, dificultad.
+- **Opcionales:** jugadores mínimos, jugadores máximos, edad mínima, duración (mínima y
+  máxima, en minutos; agregada 2026-12-07), editorial.
+- No hacen falta por ahora: idioma, dificultad.
 - **Sin precio de oferta:** hay un solo precio por producto; para ofertas se baja el
   precio desde el panel.
 - **Precio de venta calculado (2026-11-30):** en el panel se carga el **precio de
@@ -109,10 +110,16 @@ Repo: https://github.com/ValentinBonani/magos-web
 - **Orden por defecto:** lo último que se cargó aparece primero.
 - **Agotados:** se muestran igual, pero siempre **después** de todos los productos con
   stock, con una distinción visible: un banner "Agotado" sobre la imagen.
-- **Filtros:** editorial, categoría, edad y jugadores.
+- **Filtros:** editorial, categoría, edad, jugadores y duración (los de juego, solo en
+  Juegos de mesa y Juegos de rol).
   - **Jugadores:** "¿Para cuántos jugadores?" → se ingresa un número N y se muestran los
     juegos con mínimo ≤ N ≤ máximo.
   - **Edad:** "para X años o más" → juegos cuya edad mínima es ≤ X.
+  - **Duración (2026-12-07):** Hasta 30 min / Hasta 1 hora / Hasta 2 horas / Más de 2
+    horas, comparando con la duración máxima (o la mínima si no hay máxima). Los juegos
+    sin duración cargada no aparecen al filtrar.
+- **Formulario del panel:** jugadores, edad y duración solo se muestran (y guardan)
+  para productos de Juegos de mesa y Juegos de rol.
 - **Buscador por nombre** en la cabecera, con **sugerencias en vivo** (autocompletado)
   a partir de los 3 caracteres escritos.
 

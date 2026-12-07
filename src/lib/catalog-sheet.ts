@@ -31,6 +31,8 @@ const COLUMNS = [
   { key: "minPlayers", header: "Jugadores mín", width: 14 },
   { key: "maxPlayers", header: "Jugadores máx", width: 14 },
   { key: "minAge", header: "Edad mín", width: 10 },
+  { key: "minDuration", header: "Duración mín (minutos)", width: 12 },
+  { key: "maxDuration", header: "Duración máx (minutos)", width: 12 },
   { key: "publisher", header: "Editorial", width: 20 },
   { key: "visible", header: "Visible", width: 9 },
   { key: "stockOriginal", header: "Stock al exportar", width: 10 },
@@ -80,6 +82,8 @@ export async function buildCatalogWorkbook() {
       minPlayers: p.minPlayers,
       maxPlayers: p.maxPlayers,
       minAge: p.minAge,
+      minDuration: p.minDuration,
+      maxDuration: p.maxDuration,
       publisher: p.publisher,
       visible: p.active ? "Sí" : "No",
       stockOriginal: p.stock,
@@ -159,6 +163,8 @@ type ProductValues = {
   minPlayers: number | null;
   maxPlayers: number | null;
   minAge: number | null;
+  minDuration: number | null;
+  maxDuration: number | null;
   publisher: string | null;
   active: boolean;
 };
@@ -210,6 +216,8 @@ async function readRows(file: ArrayBuffer): Promise<ParsedRow[] | { error: strin
   // Planillas bajadas antes de que existiera el precio de adquisición.
   byHeader.set("precio", "price");
   byHeader.set("costo", "cost");
+  byHeader.set(normalize("Duración mín"), "minDuration");
+  byHeader.set(normalize("Duración máx"), "maxDuration");
   const columnOf = new Map<number, ColumnKey>();
   ws.getRow(1).eachCell((cell, col) => {
     const key = byHeader.get(normalize(cellText(cell.value)));
@@ -245,6 +253,8 @@ const FIELD_LABELS: Record<keyof ProductValues, string> = {
   minPlayers: "Jugadores mín",
   maxPlayers: "Jugadores máx",
   minAge: "Edad mín",
+  minDuration: "Duración mín",
+  maxDuration: "Duración máx",
   publisher: "Editorial",
   active: "Visible",
 };
@@ -351,6 +361,8 @@ async function prepareImport(file: ArrayBuffer): Promise<Prepared | { error: str
       ["minPlayers", "Jugadores mín", 100],
       ["maxPlayers", "Jugadores máx", 100],
       ["minAge", "Edad mín", 99],
+      ["minDuration", "Duración mín", 1440],
+      ["maxDuration", "Duración máx", 1440],
     ] as const) {
       if (!has(key)) continue;
       const n = parseInteger(cells[key]!);
@@ -404,6 +416,9 @@ async function prepareImport(file: ArrayBuffer): Promise<Prepared | { error: str
     const min = values.minPlayers !== undefined ? values.minPlayers : current?.minPlayers ?? null;
     const max = values.maxPlayers !== undefined ? values.maxPlayers : current?.maxPlayers ?? null;
     if (min && max && min > max) errors.push("Jugadores mín no puede ser mayor que jugadores máx.");
+    const minDur = values.minDuration !== undefined ? values.minDuration : current?.minDuration ?? null;
+    const maxDur = values.maxDuration !== undefined ? values.maxDuration : current?.maxDuration ?? null;
+    if (minDur && maxDur && minDur > maxDur) errors.push("Duración mín no puede ser mayor que duración máx.");
 
     if (isNew) {
       if (!values.name && !errors.some((e) => e.includes("nombre"))) errors.push("Falta el nombre.");
@@ -444,6 +459,8 @@ async function prepareImport(file: ArrayBuffer): Promise<Prepared | { error: str
         minPlayers: values.minPlayers ?? null,
         maxPlayers: values.maxPlayers ?? null,
         minAge: values.minAge ?? null,
+        minDuration: values.minDuration ?? null,
+        maxDuration: values.maxDuration ?? null,
         publisher: values.publisher ?? null,
         active: false,
         slug,

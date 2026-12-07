@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Pagination } from "@/components/store/pagination";
 import { ProductGrid } from "@/components/store/product-card";
-import { SECTION_LABELS, SECTIONS, type Section } from "@/db/schema";
+import { isGameSection, SECTION_LABELS, SECTIONS, type Section } from "@/db/schema";
 import { listProducts, sectionFilterOptions } from "@/lib/catalog";
+import { isDurationFilter } from "@/lib/duration";
 import { Filters } from "./filters";
 
 function parseSection(value: string): Section | null {
@@ -31,9 +32,12 @@ export default async function SectionPage({ params, searchParams }: PageProps<"/
     editorial: str(sp.editorial),
     jugadores: str(sp.jugadores),
     edad: str(sp.edad),
+    duracion: str(sp.duracion),
   };
-  // Jugadores, edad y editorial aplican a juegos de mesa y de rol (no a Magic ni Pokémon).
-  const isBoardGames = section === "juegos-de-mesa" || section === "juegos-de-rol";
+  // Jugadores, edad, duración y editorial aplican a juegos de mesa y de rol (no a
+  // Magic, Pokémon ni Accesorios).
+  const isBoardGames = isGameSection(section);
+  const duration = isDurationFilter(current.duracion) ? current.duracion : undefined;
 
   const [options, result] = await Promise.all([
     sectionFilterOptions(section),
@@ -43,6 +47,7 @@ export default async function SectionPage({ params, searchParams }: PageProps<"/
       publisher: isBoardGames ? current.editorial : undefined,
       players: isBoardGames ? posInt(current.jugadores) : undefined,
       age: isBoardGames ? posInt(current.edad) : undefined,
+      duration: isBoardGames ? duration : undefined,
       page: posInt(str(sp.pagina)),
     }),
   ]);

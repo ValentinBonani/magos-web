@@ -27,6 +27,11 @@ export const SECTION_LABELS: Record<Section, string> = {
   accesorios: "Accesorios",
 };
 
+// Secciones de juegos: llevan jugadores, edad, duración y editorial (en el formulario
+// del panel y en los filtros de la tienda). Magic, Pokémon y Accesorios no.
+export const GAME_SECTIONS: readonly Section[] = ["juegos-de-mesa", "juegos-de-rol"];
+export const isGameSection = (s: Section | undefined) => !!s && GAME_SECTIONS.includes(s);
+
 export const sectionEnum = pgEnum("section", SECTIONS);
 
 export const categories = pgTable(
@@ -64,6 +69,9 @@ export const products = pgTable(
     minPlayers: integer("min_players"),
     maxPlayers: integer("max_players"),
     minAge: integer("min_age"),
+    // Duración de una partida en minutos (opcional; rango como los jugadores).
+    minDuration: integer("min_duration"),
+    maxDuration: integer("max_duration"),
     publisher: text("publisher"),
     // Oculto = no se muestra en la tienda (baja lógica).
     active: boolean("active").notNull().default(true),
@@ -88,6 +96,10 @@ export const products = pgTable(
     check(
       "products_players_range",
       sql`${t.minPlayers} is null or ${t.maxPlayers} is null or ${t.minPlayers} <= ${t.maxPlayers}`,
+    ),
+    check(
+      "products_duration_range",
+      sql`${t.minDuration} is null or ${t.maxDuration} is null or ${t.minDuration} <= ${t.maxDuration}`,
     ),
   ],
 ).enableRLS();

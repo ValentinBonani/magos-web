@@ -100,6 +100,8 @@ const productSchema = z
     minPlayers: optionalInt("Jugadores mínimos", 100),
     maxPlayers: optionalInt("Jugadores máximos", 100),
     minAge: optionalInt("Edad mínima", 99),
+    minDuration: optionalInt("Duración mínima", 1440),
+    maxDuration: optionalInt("Duración máxima", 1440),
     publisher: z
       .string()
       .trim()
@@ -115,6 +117,10 @@ const productSchema = z
   .refine(
     (p) => !p.minPlayers || !p.maxPlayers || p.minPlayers <= p.maxPlayers,
     { path: ["maxPlayers"], message: "Tiene que ser mayor o igual a los mínimos." },
+  )
+  .refine(
+    (p) => !p.minDuration || !p.maxDuration || p.minDuration <= p.maxDuration,
+    { path: ["maxDuration"], message: "Tiene que ser mayor o igual a la mínima." },
   );
 
 function parseProductForm(formData: FormData) {
@@ -133,6 +139,8 @@ function parseProductForm(formData: FormData) {
     minPlayers: formData.get("minPlayers"),
     maxPlayers: formData.get("maxPlayers"),
     minAge: formData.get("minAge"),
+    minDuration: formData.get("minDuration"),
+    maxDuration: formData.get("maxDuration"),
     publisher: formData.get("publisher") ?? "",
     active: formData.get("active") === "on",
     images,
@@ -178,6 +186,8 @@ function productValues(data: Omit<z.infer<typeof productSchema>, "images">) {
     minPlayers: data.minPlayers ?? null,
     maxPlayers: data.maxPlayers ?? null,
     minAge: data.minAge ?? null,
+    minDuration: data.minDuration ?? null,
+    maxDuration: data.maxDuration ?? null,
     price: salePrice(data.cost, data.marginPercent),
   };
 }

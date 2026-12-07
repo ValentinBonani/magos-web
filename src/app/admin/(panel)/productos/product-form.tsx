@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  isGameSection,
   SECTION_LABELS,
   SECTIONS,
   type Category,
@@ -46,6 +47,8 @@ export function ProductForm({ action, categories, publishers, product, imagePath
 
   const defaultMargin = (publisher: string) =>
     publishers.find((p) => p.name === publisher)?.marginPercent;
+  const [categoryId, setCategoryId] = useState(product?.categoryId ?? "");
+  const showGameFields = isGameSection(categories.find((c) => c.id === categoryId)?.section);
   const [publisher, setPublisher] = useState(product?.publisher ?? "");
   const [cost, setCost] = useState(product?.cost != null ? String(product.cost) : "");
   const [margin, setMargin] = useState(() => {
@@ -96,6 +99,7 @@ export function ProductForm({ action, categories, publishers, product, imagePath
               id="categoryId"
               name="categoryId"
               defaultValue={product?.categoryId ?? ""}
+              onChange={(e) => setCategoryId(e.target.value)}
               required
               className={selectClass}
             >
@@ -218,7 +222,13 @@ export function ProductForm({ action, categories, publishers, product, imagePath
             <FieldError message={errors.description} />
           </div>
 
-          <div className="grid grid-cols-3 gap-4 md:col-span-2">
+          {/* Solo para juegos de mesa y de rol. Oculto y deshabilitado (no se envía, así
+              que se guarda vacío) en Magic, Pokémon y Accesorios. */}
+          <fieldset
+            disabled={!showGameFields}
+            hidden={!showGameFields}
+            className="grid min-w-0 grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5 md:col-span-2"
+          >
             <div className="space-y-2">
               <Label htmlFor="minPlayers">Jugadores mín.</Label>
               <Input
@@ -252,7 +262,29 @@ export function ProductForm({ action, categories, publishers, product, imagePath
               />
               <FieldError message={errors.minAge} />
             </div>
-          </div>
+            <div className="space-y-2">
+              <Label htmlFor="minDuration">Duración mín. (minutos)</Label>
+              <Input
+                id="minDuration"
+                name="minDuration"
+                type="number"
+                min={1}
+                defaultValue={product?.minDuration ?? ""}
+              />
+              <FieldError message={errors.minDuration} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="maxDuration">Duración máx. (minutos)</Label>
+              <Input
+                id="maxDuration"
+                name="maxDuration"
+                type="number"
+                min={1}
+                defaultValue={product?.maxDuration ?? ""}
+              />
+              <FieldError message={errors.maxDuration} />
+            </div>
+          </fieldset>
 
           <label className="flex items-center gap-2 text-sm md:col-span-2">
             <input
