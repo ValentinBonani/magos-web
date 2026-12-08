@@ -33,6 +33,8 @@ const ORDERS = {
   recientes: "Más recientes primero",
   stock: "Stock (menor → mayor)",
   "stock-desc": "Stock (mayor → menor)",
+  estado: "Visibles primero",
+  "estado-desc": "Ocultos primero",
 } as const;
 type Order = keyof typeof ORDERS;
 const DEFAULT_ORDER: Order = "nombre";
@@ -46,6 +48,8 @@ const ORDER_BY = {
   recientes: [desc(products.createdAt)],
   stock: [asc(products.stock), asc(nameKey)],
   "stock-desc": [desc(products.stock), asc(nameKey)],
+  estado: [desc(products.active), asc(nameKey)],
+  "estado-desc": [asc(products.active), asc(nameKey)],
 } satisfies Record<Order, unknown[]>;
 
 const selectClass =
@@ -113,6 +117,23 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
     if (o !== DEFAULT_ORDER) sp.set("orden", o);
     const qs = sp.toString();
     return `/admin/productos${qs ? `?${qs}` : ""}`;
+  };
+
+  // Título de columna ordenable: un toque ordena por esa columna; otro, al revés.
+  const sortHeader = (key: "stock" | "estado", label: string) => {
+    const descKey = `${key}-desc` as const;
+    return (
+      <Link
+        href={filterHref(undefined, undefined, order === key ? descKey : key)}
+        className="inline-flex items-center gap-1 hover:text-foreground hover:underline"
+        title={`Ordenar por ${label.toLowerCase()}`}
+      >
+        {label}
+        <span aria-hidden className="text-xs">
+          {order === key ? "▲" : order === descKey ? "▼" : "↕"}
+        </span>
+      </Link>
+    );
   };
 
   return (
@@ -209,20 +230,8 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
                 <TableHead>Nombre</TableHead>
                 <TableHead>Categoría</TableHead>
                 <TableHead className="text-right">Precio</TableHead>
-                <TableHead className="text-right">
-                  {/* Un toque ordena de menor a mayor stock; otro, al revés. */}
-                  <Link
-                    href={filterHref(undefined, undefined, order === "stock" ? "stock-desc" : "stock")}
-                    className="inline-flex items-center gap-1 hover:text-foreground hover:underline"
-                    title="Ordenar por stock"
-                  >
-                    Stock
-                    <span aria-hidden className="text-xs">
-                      {order === "stock" ? "▲" : order === "stock-desc" ? "▼" : "↕"}
-                    </span>
-                  </Link>
-                </TableHead>
-                <TableHead>Estado</TableHead>
+                <TableHead className="text-right">{sortHeader("stock", "Stock")}</TableHead>
+                <TableHead>{sortHeader("estado", "Estado")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
