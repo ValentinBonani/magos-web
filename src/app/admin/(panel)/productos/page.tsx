@@ -31,6 +31,8 @@ const ORDERS = {
   nombre: "Nombre (A → Z)",
   "nombre-desc": "Nombre (Z → A)",
   recientes: "Más recientes primero",
+  stock: "Stock (menor → mayor)",
+  "stock-desc": "Stock (mayor → menor)",
 } as const;
 type Order = keyof typeof ORDERS;
 const DEFAULT_ORDER: Order = "nombre";
@@ -42,6 +44,8 @@ const ORDER_BY = {
   nombre: [asc(nameKey)],
   "nombre-desc": [desc(nameKey)],
   recientes: [desc(products.createdAt)],
+  stock: [asc(products.stock), asc(nameKey)],
+  "stock-desc": [desc(products.stock), asc(nameKey)],
 } satisfies Record<Order, unknown[]>;
 
 const selectClass =
@@ -100,13 +104,13 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
   ]);
   const publisherNames = publisherRows.map((r) => r.name!);
 
-  const filterHref = (s?: Section, low = lowStock) => {
+  const filterHref = (s: Section | null = section ?? null, low = lowStock, o: Order = order) => {
     const sp = new URLSearchParams();
     if (q) sp.set("q", q);
     if (s) sp.set("seccion", s);
     if (low) sp.set("stock", "bajo");
     if (publisher) sp.set("editorial", publisher);
-    if (order !== DEFAULT_ORDER) sp.set("orden", order);
+    if (o !== DEFAULT_ORDER) sp.set("orden", o);
     const qs = sp.toString();
     return `/admin/productos${qs ? `?${qs}` : ""}`;
   };
@@ -166,7 +170,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
         </form>
         <div className="flex flex-wrap gap-1">
           <Link
-            href={filterHref()}
+            href={filterHref(null)}
             className={buttonVariants({ variant: section ? "ghost" : "secondary", size: "sm" })}
           >
             Todas
@@ -181,7 +185,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
             </Link>
           ))}
           <Link
-            href={filterHref(section, !lowStock)}
+            href={filterHref(undefined, !lowStock)}
             className={buttonVariants({ variant: lowStock ? "secondary" : "ghost", size: "sm" })}
           >
             Stock bajo
@@ -205,7 +209,19 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
                 <TableHead>Nombre</TableHead>
                 <TableHead>Categoría</TableHead>
                 <TableHead className="text-right">Precio</TableHead>
-                <TableHead className="text-right">Stock</TableHead>
+                <TableHead className="text-right">
+                  {/* Un toque ordena de menor a mayor stock; otro, al revés. */}
+                  <Link
+                    href={filterHref(undefined, undefined, order === "stock" ? "stock-desc" : "stock")}
+                    className="inline-flex items-center gap-1 hover:text-foreground hover:underline"
+                    title="Ordenar por stock"
+                  >
+                    Stock
+                    <span aria-hidden className="text-xs">
+                      {order === "stock" ? "▲" : order === "stock-desc" ? "▼" : "↕"}
+                    </span>
+                  </Link>
+                </TableHead>
                 <TableHead>Estado</TableHead>
               </TableRow>
             </TableHeader>
