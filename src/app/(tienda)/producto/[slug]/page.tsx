@@ -6,6 +6,9 @@ import { buttonVariants } from "@/components/ui/button";
 import { SECTION_LABELS } from "@/db/schema";
 import { getProductBySlug } from "@/lib/catalog";
 import { formatPrice } from "@/lib/format";
+import { mercadoPagoEnabled } from "@/lib/mercadopago";
+import { computeTotals } from "@/lib/order-rules";
+import { getSettings } from "@/lib/settings";
 import { productImageUrl } from "@/lib/storage";
 import { whatsappUrl } from "@/lib/site";
 import { Gallery } from "./gallery";
@@ -38,6 +41,8 @@ export default async function ProductPage({ params }: PageProps<"/producto/[slug
   const product = await getProductBySlug((await params).slug);
   if (!product) notFound();
 
+  const { transferDiscountPercent } = await getSettings();
+  const transferPrice = computeTotals(product.price, transferDiscountPercent).total;
   const soldOut = product.stock === 0;
   const players = playersText(product.minPlayers, product.maxPlayers);
   const duration = durationText(product.minDuration, product.maxDuration);
@@ -67,7 +72,24 @@ export default async function ProductPage({ params }: PageProps<"/producto/[slug
 
         <div className="space-y-5">
           <h1 className="text-2xl font-semibold sm:text-3xl">{product.name}</h1>
-          <p className="text-3xl font-bold text-primary">{formatPrice(product.price)}</p>
+          {transferDiscountPercent > 0 ? (
+            <div className="space-y-1">
+              <p className="flex flex-wrap items-baseline gap-x-2">
+                <span className="text-3xl font-bold text-primary">{formatPrice(transferPrice)}</span>
+                <span className="text-sm text-muted-foreground">con transferencia</span>
+                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
+                  {transferDiscountPercent}% de descuento
+                </span>
+              </p>
+              {mercadoPagoEnabled() && (
+                <p className="text-muted-foreground">
+                  <span className="font-semibold text-foreground">{formatPrice(product.price)}</span> con Mercado Pago
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="text-3xl font-bold text-primary">{formatPrice(product.price)}</p>
+          )}
 
           {soldOut ? (
             <p className="font-medium text-destructive">Agotado</p>
