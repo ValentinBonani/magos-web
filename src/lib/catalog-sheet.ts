@@ -195,6 +195,11 @@ function cellText(value: ExcelJS.CellValue): string {
   return String(value).trim();
 }
 
+function sameText(a: string, b: string) {
+  const clean = (t: string) => t.replace(/\r\n?/g, "\n").trim();
+  return clean(a) === clean(b);
+}
+
 // "$ 15.000", "15000", 15000 -> 15000. "" -> null. Inválido -> NaN.
 function parseInteger(text: string) {
   if (text === "") return null;
@@ -296,8 +301,11 @@ async function prepareImport(file: ArrayBuffer): Promise<Prepared | { error: str
   const categoryByKey = new Map(cats.map((c) => [`${c.section}|${normalize(c.name)}`, c]));
   const categoryName = new Map(cats.map((c) => [c.id, `${SECTION_LABELS[c.section]} · ${c.name}`]));
   const takenSlugs = new Set(existing.map((p) => p.slug));
-  const existingNames = new Set(existing.map((p) => normalize(p.name)));
   const seenIds = new Set<string>();
+  // Productos nuevos con el nombre de uno que ya existe (o repetidos en la planilla):
+  // casi siempre es la misma planilla importada dos veces. Se frena la importación.
+  const existingNames = new Set(existing.map((p) => normalize(p.name)));
+  const newNames = new Map<string, number>();
 
   const plan: ImportPlan = { errors: [], warnings: [], creates: [], updates: [], unchanged: 0 };
   const inserts: Prepared["inserts"] = [];
@@ -442,6 +450,13 @@ async function prepareImport(file: ArrayBuffer): Promise<Prepared | { error: str
 
     if (isNew) {
       if (!values.name && !errors.some((e) => e.includes("nombre"))) errors.push("Falta el nombre.");
+      if (values.name) {
+        const key = normalize(values.name);
+        if (existingNames.has(key))
+          errors.push("Ya existe un producto con este nombre. Si es el mismo, poné su ID (exportá la planilla de nuevo); si es otro, cambiale el nombre.");
+        else if (newNames.has(key)) errors.push(`Este producto nuevo está repetido en la planilla (fila ${newNames.get(key)}).`);
+        else newNames.set(key, row);
+      }
       if (!values.categoryId && !has("section")) errors.push("Faltan la sección y la categoría.");
       if (!values.description && !has("description")) errors.push("Falta la descripción.");
     }
@@ -458,14 +473,6 @@ async function prepareImport(file: ArrayBuffer): Promise<Prepared | { error: str
       let slug = base;
       for (let n = 2; takenSlugs.has(slug); n++) slug = `${base}-${n}`;
       takenSlugs.add(slug);
-      // Típico al subir dos veces la misma planilla: las filas sin ID se crearían de nuevo.
-      if (existingNames.has(normalize(values.name!))) {
-        plan.warnings.push({
-          row,
-          message: `Ya hay un producto llamado "${values.name}": se va a crear otro. Si es el mismo, poné su ID (bajá la planilla de nuevo) o borrá la fila.`,
-        });
-      }
-      existingNames.add(normalize(values.name!));
       // Sin fotos no se muestra en la tienda: queda oculto hasta cargarlas en el panel.
       if (values.active) plan.warnings.push({ row, message: `"${values.name}" se crea oculto: cargale las fotos desde el panel y marcalo visible.` });
       inserts.push({
@@ -510,6 +517,8 @@ async function prepareImport(file: ArrayBuffer): Promise<Prepared | { error: str
     };
     for (const key of Object.keys(values) as (keyof ProductValues)[]) {
       if (values[key] === current![key]) continue;
+      // El formulario guarda los saltos de línea como \r\n y el Excel los devuelve como \n.
+      if (key === "description" && sameText(values.description!, current!.description)) continue;
       (set as Record<string, unknown>)[key] = values[key];
       changes.push({ field: FIELD_LABELS[key], from: show(key, current![key]), to: show(key, values[key]) });
     }

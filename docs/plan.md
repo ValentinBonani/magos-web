@@ -119,6 +119,12 @@ Orden acordado: Excel → eventos → stock bajo → estadísticas → clientes 
   con vista previa de cambios, errores por fila y avisos; aplica todo o nada. Fila sin
   ID = nuevo (se crea oculto, sin fotos). Stock: columna oculta "Stock al exportar"; si
   no se editó, se respeta el de la base. Prueba automática (16 casos) OK.
+  (2026-12-08) Una fila nueva con el nombre de un producto existente, o repetida en la
+  planilla, es **error** (antes era aviso: el 4/12 se importó dos veces la misma planilla
+  y quedaron 57 duplicados, ya borrados). Las descripciones ya no figuran como
+  cambiadas por los saltos de línea (
+ del formulario vs 
+ del Excel).
   ⬜ Prueba del dueño.
 - ✅ **Eventos** (migración `0005_eventos`, aplicada): panel `/admin/eventos` (título,
   fecha y hora, descripción, imagen opcional en el bucket de fotos) y tienda `/eventos`
