@@ -1,17 +1,16 @@
 import { Logo } from "@/components/theme";
 import Link from "next/link";
 import { ProductGrid } from "@/components/store/product-card";
-import { buttonVariants } from "@/components/ui/button";
 import { SECTION_LABELS, SECTIONS } from "@/db/schema";
 import { latestProducts } from "@/lib/catalog";
 import { mapsUrl, SITE } from "@/lib/site";
 
 const SECTION_BLURBS: Record<(typeof SECTIONS)[number], string> = {
   "juegos-de-mesa": "Estrategia, familiares, party y mucho más.",
-  "juegos-de-rol": "Manuales, aventuras, dados y accesorios para rolear.",
-  magic: "Sobres y mazos de Magic: The Gathering.",
-  pokemon: "Sobres y mazos de Pokémon TCG.",
-  accesorios: "Folios, dados, protectores y más.",
+  "juegos-de-rol": "Manuales básicos, suplementos y pantallas.",
+  magic: "Sobres, cajas y más de Magic: The Gathering.",
+  pokemon: "Sobres, cajas y más de Pokémon TCG.",
+  accesorios: "Protectores de cartas, estuches, dados y más.",
 };
 
 export default async function Home() {
@@ -22,9 +21,6 @@ export default async function Home() {
       <section className="flex flex-col items-center gap-6 rounded-2xl bg-gradient-to-b from-primary/10 to-transparent px-4 py-10 text-center sm:py-14">
         <Logo priority className="h-auto w-full max-w-xs sm:max-w-sm" />
         <p className="max-w-md text-lg text-muted-foreground">{SITE.tagline}.</p>
-        <Link href="/juegos-de-mesa" className={buttonVariants({ size: "lg" })}>
-          Ver juegos de mesa
-        </Link>
       </section>
 
       <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">

@@ -1,7 +1,7 @@
 // Datos del local. PROVISORIOS: reemplazar por los reales cuando el dueño los pase.
 export const SITE = {
   name: "Magos del Sur",
-  tagline: "Juegos de mesa, Magic y Pokémon en Quilmes",
+  tagline: "Juegos de mesa, rol y TCG en Quilmes",
   // Número de WhatsApp en formato internacional, sin + ni espacios (Argentina: 549 + área + número).
   whatsapp: "5491177420866",
   whatsappDisplay: "11 7742-0866",
