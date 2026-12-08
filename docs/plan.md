@@ -70,9 +70,7 @@ en Vercel para probar. Se marca el estado de cada etapa a medida que avanza.
 - ✅ `processMercadoPagoPayment` (idempotente): aprobado → pagado; en revisión → no
   vence; pago tardío → re-reserva o devolución automática (si falla, email al admin).
 - ✅ Vencimiento a los 30 min en la tarea automática.
-- ⬜ Aplicar migración y publicar (después de la prueba de la Etapa 3 del dueño).
-- ⬜ Credenciales de prueba (`MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`) en `.env.local` y
-  Vercel; configurar el webhook en la aplicación de Mercado Pago.
+- ✅ Migración aplicada y publicado.
 - ✅ Claves de prueba en `.env.local` y Vercel (aplicación creada en la cuenta vendedor
   de prueba; webhook en modo productivo a `www.magosdelsur.com.ar`).
 - ✅ Compra de prueba del dueño (2026-10-21, pedido #1003, dinero en cuenta): pagado
@@ -186,6 +184,10 @@ Orden acordado: Excel → eventos → stock bajo → estadísticas → clientes 
   `0013_eventos_slug`, aplicada: `events.slug` = título + fecha, se arma al crear en
   `src/lib/events.ts`). El listado linkea a cada evento; el panel tiene "Ver en la web".
   ⬜ Prueba del dueño.
+- 🟡 (2026-12-08) **Precios por medio de pago**: en la ficha del producto y en el
+  carrito, el precio con transferencia es el principal (con el %) y abajo, más chico,
+  el de Mercado Pago. Checkout: transferencia primera y elegida por defecto; efectivo
+  "al retirar por el local" con "No hacemos pago a contra entrega". ⬜ Prueba del dueño.
 
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).
