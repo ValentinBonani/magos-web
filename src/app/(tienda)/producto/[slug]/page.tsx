@@ -83,7 +83,7 @@ export default async function ProductPage({ params }: PageProps<"/producto/[slug
               </p>
               {mercadoPagoEnabled() && (
                 <p className="text-muted-foreground">
-                  <span className="font-semibold text-foreground">{formatPrice(product.price)}</span> con Mercado Pago
+                  <span className="font-semibold text-foreground">{formatPrice(product.price)}</span> con débito o crédito a través de Mercado Pago
                 </p>
               )}
             </div>
