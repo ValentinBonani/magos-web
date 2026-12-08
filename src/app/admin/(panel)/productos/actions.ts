@@ -102,6 +102,10 @@ const productSchema = z
     minAge: optionalInt("Edad mínima", 99),
     minDuration: optionalInt("Duración mínima", 1440),
     maxDuration: optionalInt("Duración máxima", 1440),
+    weightGrams: optionalInt("Peso (g)", 50000),
+    heightCm: optionalInt("Alto (cm)", 200),
+    widthCm: optionalInt("Ancho (cm)", 200),
+    lengthCm: optionalInt("Largo (cm)", 200),
     publisher: z
       .string()
       .trim()
@@ -141,6 +145,10 @@ function parseProductForm(formData: FormData) {
     minAge: formData.get("minAge"),
     minDuration: formData.get("minDuration"),
     maxDuration: formData.get("maxDuration"),
+    weightGrams: formData.get("weightGrams"),
+    heightCm: formData.get("heightCm"),
+    widthCm: formData.get("widthCm"),
+    lengthCm: formData.get("lengthCm"),
     publisher: formData.get("publisher") ?? "",
     active: formData.get("active") === "on",
     images,
@@ -188,6 +196,10 @@ function productValues(data: Omit<z.infer<typeof productSchema>, "images">) {
     minAge: data.minAge ?? null,
     minDuration: data.minDuration ?? null,
     maxDuration: data.maxDuration ?? null,
+    weightGrams: data.weightGrams ?? null,
+    heightCm: data.heightCm ?? null,
+    widthCm: data.widthCm ?? null,
+    lengthCm: data.lengthCm ?? null,
     price: salePrice(data.cost, data.marginPercent),
   };
 }

@@ -286,6 +286,34 @@ export function ProductForm({ action, categories, publishers, product, imagePath
             </div>
           </fieldset>
 
+          {/* Para cotizar envíos por Correo Argentino (todas las secciones). */}
+          <fieldset className="grid min-w-0 grid-cols-2 gap-4 sm:grid-cols-4 md:col-span-2">
+            <legend className="mb-2 text-sm font-medium">Paquete para envíos</legend>
+            <div className="space-y-2">
+              <Label htmlFor="weightGrams">Peso (g)</Label>
+              <Input id="weightGrams" name="weightGrams" type="number" min={1} max={50000} defaultValue={product?.weightGrams ?? ""} />
+              <FieldError message={errors.weightGrams} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="heightCm">Alto (cm)</Label>
+              <Input id="heightCm" name="heightCm" type="number" min={1} max={200} defaultValue={product?.heightCm ?? ""} />
+              <FieldError message={errors.heightCm} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="widthCm">Ancho (cm)</Label>
+              <Input id="widthCm" name="widthCm" type="number" min={1} max={200} defaultValue={product?.widthCm ?? ""} />
+              <FieldError message={errors.widthCm} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="lengthCm">Largo (cm)</Label>
+              <Input id="lengthCm" name="lengthCm" type="number" min={1} max={200} defaultValue={product?.lengthCm ?? ""} />
+              <FieldError message={errors.lengthCm} />
+            </div>
+            <p className="col-span-full text-xs text-muted-foreground">
+              Medidas de la caja. Sin peso y medidas el producto no se puede enviar por correo.
+            </p>
+          </fieldset>
+
           <label className="flex items-center gap-2 text-sm md:col-span-2">
             <input
               type="checkbox"

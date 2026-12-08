@@ -33,6 +33,10 @@ const COLUMNS = [
   { key: "minAge", header: "Edad mín", width: 10 },
   { key: "minDuration", header: "Duración mín (minutos)", width: 12 },
   { key: "maxDuration", header: "Duración máx (minutos)", width: 12 },
+  { key: "weightGrams", header: "Peso (g)", width: 10 },
+  { key: "heightCm", header: "Alto (cm)", width: 10 },
+  { key: "widthCm", header: "Ancho (cm)", width: 10 },
+  { key: "lengthCm", header: "Largo (cm)", width: 10 },
   { key: "publisher", header: "Editorial", width: 20 },
   { key: "visible", header: "Visible", width: 9 },
   { key: "stockOriginal", header: "Stock al exportar", width: 10 },
@@ -84,6 +88,10 @@ export async function buildCatalogWorkbook() {
       minAge: p.minAge,
       minDuration: p.minDuration,
       maxDuration: p.maxDuration,
+      weightGrams: p.weightGrams,
+      heightCm: p.heightCm,
+      widthCm: p.widthCm,
+      lengthCm: p.lengthCm,
       publisher: p.publisher,
       visible: p.active ? "Sí" : "No",
       stockOriginal: p.stock,
@@ -165,6 +173,10 @@ type ProductValues = {
   minAge: number | null;
   minDuration: number | null;
   maxDuration: number | null;
+  weightGrams: number | null;
+  heightCm: number | null;
+  widthCm: number | null;
+  lengthCm: number | null;
   publisher: string | null;
   active: boolean;
 };
@@ -255,6 +267,10 @@ const FIELD_LABELS: Record<keyof ProductValues, string> = {
   minAge: "Edad mín",
   minDuration: "Duración mín",
   maxDuration: "Duración máx",
+  weightGrams: "Peso (g)",
+  heightCm: "Alto (cm)",
+  widthCm: "Ancho (cm)",
+  lengthCm: "Largo (cm)",
   publisher: "Editorial",
   active: "Visible",
 };
@@ -363,6 +379,10 @@ async function prepareImport(file: ArrayBuffer): Promise<Prepared | { error: str
       ["minAge", "Edad mín", 99],
       ["minDuration", "Duración mín", 1440],
       ["maxDuration", "Duración máx", 1440],
+      ["weightGrams", "Peso (g)", 50000],
+      ["heightCm", "Alto (cm)", 200],
+      ["widthCm", "Ancho (cm)", 200],
+      ["lengthCm", "Largo (cm)", 200],
     ] as const) {
       if (!has(key)) continue;
       const n = parseInteger(cells[key]!);
@@ -461,6 +481,10 @@ async function prepareImport(file: ArrayBuffer): Promise<Prepared | { error: str
         minAge: values.minAge ?? null,
         minDuration: values.minDuration ?? null,
         maxDuration: values.maxDuration ?? null,
+        weightGrams: values.weightGrams ?? null,
+        heightCm: values.heightCm ?? null,
+        widthCm: values.widthCm ?? null,
+        lengthCm: values.lengthCm ?? null,
         publisher: values.publisher ?? null,
         active: false,
         slug,

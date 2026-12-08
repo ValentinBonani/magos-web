@@ -264,6 +264,10 @@ el cliente paga). Medidas:
   - Costo **calculado automático** con la tarifa de Correo Argentino (por código postal
     y peso/tamaño). Requiere credenciales de la API de Correo Argentino (MiCorreo) y
     cargar peso y medidas en cada producto.
+  - **Peso y medidas (definido 2026-12-08):** peso en gramos y alto/ancho/largo en cm
+    de la caja, opcionales, en el panel y en el Excel. Si un producto del carrito no los
+    tiene, el pedido no cotiza envío (solo retiro en el local); no se usan valores por
+    defecto.
   - **Sin envío gratis** por ahora.
   - El dueño lleva los paquetes a la sucursal.
   - **Número de seguimiento** cargado en el pedido; el cliente lo recibe por email con

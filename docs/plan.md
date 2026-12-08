@@ -80,7 +80,7 @@ en Vercel para probar. Se marca el estado de cada etapa a medida que avanza.
   los cobros); `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET` de producción cargados en Vercel
   (2026-12-08) y webhook en modo productivo. `.env.local` no tiene claves de MP (en local
   la opción no aparece); para probar en local, cargar las de prueba.
-- ⬜ Compra real chica para confirmar que el pedido pasa a pagado solo (y devolverla).
+- ✅ Compra real con la cuenta definitiva: llegó (probado por el dueño, 2026-12-08).
 
 ### Etapa 5 — Mostrador y protección · ✅ lista (probada por el dueño, 2026-10-21)
 - ✅ Migración `0004_mostrador` (aplicada): `orders.channel` (web/mostrador), medio de
@@ -143,6 +143,10 @@ Orden acordado: Excel → eventos → stock bajo → estadísticas → clientes 
   pedidos y bloqueo. Link desde el detalle del pedido. Prueba automática (13 casos) OK.
   ⬜ Prueba del dueño.
 - ⬜ Envíos por Correo Argentino (ver requerimientos y `docs/envios-correo.md`).
+  - 🟡 (2026-12-08) Peso (g) y medidas (cm) del paquete en cada producto (migración
+    `0014_peso_medidas`, aplicada): opcionales, en el formulario ("Paquete para envíos",
+    todas las secciones) y en el Excel. Sin ellos el producto no se puede cotizar.
+    ⬜ Prueba del dueño y carga de pesos/medidas.
   Esperando credenciales de la API MiCorreo (test y producción) que pide el dueño.
 - Contacto con mapa, WhatsApp, email y horarios: ✅ (2026-10-21).
 - ✅ (2026-11-24) Aviso "Web en construcción" fijo arriba (activable en Configuración,
@@ -164,8 +168,8 @@ Orden acordado: Excel → eventos → stock bajo → estadísticas → clientes 
   `theme-toggle.tsx`; paleta en `globals.css` (`.dark`); logo claro
   `public/logo-dark.png` (`scripts/make-logo-dark.mjs`). ⬜ Prueba del dueño.
 - 🟡 (2026-12-06) **Sección Accesorios** (migración `0011_accesorios`, aplicada): en el
-  menú después de Pokémon, filtra solo por categoría. ⬜ Crear categorías desde el
-  panel y prueba del dueño.
+  menú después de Pokémon, filtra solo por categoría. ✅ Categorías creadas por el
+  dueño (2026-12-08). ⬜ Prueba del dueño.
 - 🟡 (2026-12-06) **Menú de la tienda con grupos**: "Juegos ▾" y "TCG ▾" (`nav.ts`,
   `main-nav.tsx`). **Panel con barra lateral** (`admin/(panel)/sidebar.tsx`): fija a la
   izquierda en escritorio, agrupada en Ventas / Catálogo / Web; en celular, detrás del

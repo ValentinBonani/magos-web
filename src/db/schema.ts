@@ -73,6 +73,12 @@ export const products = pgTable(
     minDuration: integer("min_duration"),
     maxDuration: integer("max_duration"),
     publisher: text("publisher"),
+    // Paquete para cotizar envíos (Correo Argentino): peso en gramos y medidas en cm.
+    // Opcionales; sin ellos el producto no se puede cotizar.
+    weightGrams: integer("weight_grams"),
+    heightCm: integer("height_cm"),
+    widthCm: integer("width_cm"),
+    lengthCm: integer("length_cm"),
     // Oculto = no se muestra en la tienda (baja lógica).
     active: boolean("active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -100,6 +106,11 @@ export const products = pgTable(
     check(
       "products_duration_range",
       sql`${t.minDuration} is null or ${t.maxDuration} is null or ${t.minDuration} <= ${t.maxDuration}`,
+    ),
+    check("products_weight_range", sql`${t.weightGrams} is null or ${t.weightGrams} between 1 and 50000`),
+    check(
+      "products_size_range",
+      sql`(${t.heightCm} is null or ${t.heightCm} between 1 and 200) and (${t.widthCm} is null or ${t.widthCm} between 1 and 200) and (${t.lengthCm} is null or ${t.lengthCm} between 1 and 200)`,
     ),
   ],
 ).enableRLS();
