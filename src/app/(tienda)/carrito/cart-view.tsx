@@ -6,10 +6,12 @@ import { useCart } from "@/components/store/cart/cart-context";
 import { useCartProducts } from "@/components/store/cart/use-cart-products";
 import { buttonVariants } from "@/components/ui/button";
 import { formatPrice } from "@/lib/format";
-import { MAX_CART_UNITS } from "@/lib/order-rules";
+import { computeTotals, MAX_CART_UNITS } from "@/lib/order-rules";
 import { productImageUrl } from "@/lib/storage";
 
-export function CartView() {
+type Props = { transferDiscount: number; cashDiscount: number; mercadoPagoEnabled: boolean };
+
+export function CartView({ transferDiscount, cashDiscount, mercadoPagoEnabled }: Props) {
   const { lines, ready, totalUnits, setQuantity, remove } = useCart();
   const { loading, rows, missing, subtotal, stockProblem } = useCartProducts(lines, ready);
 
@@ -112,12 +114,34 @@ export function CartView() {
       </ul>
 
       <div className="space-y-3 rounded-xl border p-4">
-        <div className="flex justify-between text-lg font-semibold">
-          <span>Subtotal</span>
-          <span>{formatPrice(subtotal)}</span>
-        </div>
+        {transferDiscount > 0 ? (
+          <div className="space-y-1">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-lg font-semibold">
+                Con transferencia{" "}
+                <span className="rounded-full bg-primary/10 px-2 py-0.5 align-middle text-xs font-normal text-primary">
+                  {transferDiscount}% de descuento
+                </span>
+              </span>
+              <span className="shrink-0 text-2xl font-bold text-primary">
+                {formatPrice(computeTotals(subtotal, transferDiscount).total)}
+              </span>
+            </div>
+            {mercadoPagoEnabled && (
+              <div className="flex justify-between gap-2 text-muted-foreground">
+                <span>Con Mercado Pago</span>
+                <span className="shrink-0 font-semibold text-foreground">{formatPrice(subtotal)}</span>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="flex justify-between text-lg font-semibold">
+            <span>Subtotal</span>
+            <span>{formatPrice(subtotal)}</span>
+          </div>
+        )}
         <p className="text-sm text-muted-foreground">
-          Pagando con transferencia o en efectivo tenés descuento (lo ves en el próximo paso).
+          {cashDiscount > 0 && `En efectivo al retirar por el local tenés ${cashDiscount}% de descuento. `}
           Máximo {MAX_CART_UNITS} unidades por pedido.
         </p>
         {stockProblem ? (
