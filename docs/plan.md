@@ -78,9 +78,11 @@ en Vercel para probar. Se marca el estado de cada etapa a medida que avanza.
 - ✅ Compra de prueba del dueño (2026-10-21, pedido #1003, dinero en cuenta): pagado
   automáticamente, emails OK.
 - ⬜ Opcional: probar con tarjeta de prueba (cuotas) y el vencimiento a los 30 min.
-- ⬜ **Antes del lanzamiento:** crear la aplicación en la cuenta de Mercado Pago a nombre
-  de la hermana del dueño (titular de los cobros), cambiar `MP_ACCESS_TOKEN` y
-  `MP_WEBHOOK_SECRET` por los de esa cuenta (producción) y reconfigurar el webhook.
+- ✅ Aplicación creada en la cuenta de Mercado Pago de la hermana del dueño (titular de
+  los cobros); `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET` de producción cargados en Vercel
+  (2026-12-08) y webhook en modo productivo. `.env.local` no tiene claves de MP (en local
+  la opción no aparece); para probar en local, cargar las de prueba.
+- ⬜ Compra real chica para confirmar que el pedido pasa a pagado solo (y devolverla).
 
 ### Etapa 5 — Mostrador y protección · ✅ lista (probada por el dueño, 2026-10-21)
 - ✅ Migración `0004_mostrador` (aplicada): `orders.channel` (web/mostrador), medio de
@@ -109,7 +111,7 @@ en Vercel para probar. Se marca el estado de cada etapa a medida que avanza.
   Vercel DNS. Resend verificado; emails desde `contacto@magosdelsur.com.ar` (casilla en
   Google Workspace, también recibe los avisos de pedidos).
 - Revisión final. Antes de abrir: borrar pedidos y ventas de prueba y reiniciar la
-  numeración en #1001; pasar Mercado Pago a la cuenta definitiva (ver Etapa 4).
+  numeración en #1001. (Mercado Pago ya está en la cuenta definitiva, ver Etapa 4.)
 
 ### Etapa 7 — Funcionalidades del tintero · 🟡 en curso (adelantadas antes del lanzamiento)
 Orden acordado: Excel → eventos → stock bajo → estadísticas → clientes → envíos.

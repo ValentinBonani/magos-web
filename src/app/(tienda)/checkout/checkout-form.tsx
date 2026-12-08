@@ -32,7 +32,7 @@ export function CheckoutForm({ transferDiscount, cashDiscount, mercadoPagoEnable
   const router = useRouter();
   const { lines, ready, clear } = useCart();
   const { loading, rows, subtotal, stockProblem } = useCartProducts(lines, ready);
-  const [method, setMethod] = useState<Method | null>(null);
+  const [method, setMethod] = useState<Method>("transferencia");
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [state, formAction, pending] = useActionState<CheckoutState, FormData>(placeOrder, {});
   const waitingCaptcha = turnstileSiteKey !== null && captchaToken === null;
@@ -89,6 +89,13 @@ export function CheckoutForm({ transferDiscount, cashDiscount, mercadoPagoEnable
   }
 
   const methods: { value: Method; title: string; percent: number; description: string }[] = [
+    {
+      value: "transferencia",
+      title: "Transferencia bancaria",
+      percent: transferDiscount,
+      description:
+        "Te reservamos los productos por 2 horas. Transferís y subís el comprobante desde el link que te mandamos por email.",
+    },
     ...(mercadoPagoEnabled
       ? [
           {
@@ -101,18 +108,11 @@ export function CheckoutForm({ transferDiscount, cashDiscount, mercadoPagoEnable
         ]
       : []),
     {
-      value: "transferencia",
-      title: "Transferencia bancaria",
-      percent: transferDiscount,
-      description:
-        "Te reservamos los productos por 2 horas. Transferís y subís el comprobante desde el link que te mandamos por email.",
-    },
-    {
       value: "efectivo",
-      title: "Efectivo al retirar",
+      title: "Efectivo al retirar por el local",
       percent: cashDiscount,
       description:
-        "Para reservar tenés que escribirnos por WhatsApp. Hasta que te confirmemos, los productos se pueden vender en el local.",
+        "Para reservar tenés que escribirnos por WhatsApp. Hasta que te confirmemos, los productos se pueden vender en el local. No hacemos pago a contra entrega.",
     },
   ];
 
