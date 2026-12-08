@@ -198,7 +198,8 @@ Orden acordado: Excel → eventos → stock bajo → estadísticas → clientes 
   ⬜ Prueba del dueño.
 - 🟡 (2026-12-08) **Precios por medio de pago**: en la ficha del producto y en el
   carrito, el precio con transferencia es el principal (con el %) y abajo, más chico,
-  el de Mercado Pago. Checkout: transferencia primera y elegida por defecto; efectivo
+  el de Mercado Pago. Tarjetas de la tienda (secciones, búsqueda, inicio): precio con
+  transferencia y "con transferencia" abajo. Checkout: transferencia primera y elegida por defecto; efectivo
   "al retirar por el local" con "No hacemos pago a contra entrega". ⬜ Prueba del dueño.
 
 ## Después del lanzamiento

@@ -2,10 +2,13 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ProductCardData } from "@/lib/catalog";
 import { formatPrice } from "@/lib/format";
+import { computeTotals } from "@/lib/order-rules";
+import { getSettings } from "@/lib/settings";
 import { productImageUrl } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 
-export function ProductCard({ product }: { product: ProductCardData }) {
+// transferDiscount: % de descuento por transferencia; la tarjeta muestra ese precio.
+export function ProductCard({ product, transferDiscount }: { product: ProductCardData; transferDiscount: number }) {
   const soldOut = product.stock === 0;
 
   return (
@@ -40,19 +43,23 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         {/* Siempre 2 renglones de alto, para que los precios queden alineados. */}
         <h3 className="line-clamp-2 min-h-10 text-sm leading-5 font-medium">{product.name}</h3>
         <p className={cn("mt-auto font-semibold text-primary", soldOut && "text-muted-foreground")}>
-          {formatPrice(product.price)}
+          {formatPrice(computeTotals(product.price, transferDiscount).total)}
+          {transferDiscount > 0 && (
+            <span className="block text-xs font-normal text-muted-foreground">con transferencia</span>
+          )}
         </p>
       </div>
     </Link>
   );
 }
 
-export function ProductGrid({ products }: { products: ProductCardData[] }) {
+export async function ProductGrid({ products }: { products: ProductCardData[] }) {
+  const { transferDiscountPercent } = await getSettings();
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
       {products.map((p) => (
         <li key={p.id} className="flex">
-          <ProductCard product={p} />
+          <ProductCard product={p} transferDiscount={transferDiscountPercent} />
         </li>
       ))}
     </ul>
