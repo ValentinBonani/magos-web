@@ -5,7 +5,7 @@ import { NAV_LINKS } from "./nav";
 export function StoreFooter() {
   return (
     <footer className="mt-16 bg-[var(--brand-black)] text-white/80 dark:border-t dark:bg-[oklch(0.13_0.02_305)]">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-3">
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-2">
           <p className="text-lg font-semibold text-white">{SITE.name}</p>
           <p className="text-sm">{SITE.tagline}.</p>
@@ -17,6 +17,9 @@ export function StoreFooter() {
               {SITE.address}, {SITE.city}
             </a>
           </p>
+        </div>
+        <div className="space-y-2 text-sm">
+          <p className="font-semibold text-white">Horarios</p>
           {SITE.hours.map((h) => (
             <p key={h}>{h}</p>
           ))}

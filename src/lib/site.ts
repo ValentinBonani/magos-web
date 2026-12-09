@@ -6,9 +6,15 @@ export const SITE = {
   whatsapp: "5491177420866",
   whatsappDisplay: "11 7742-0866",
   instagram: "magosdelsur.quilmes",
-  address: "Alvear 850",
+  address: "Alvear 850, esquina 25 de Mayo",
+  // Solo calle y número, para la búsqueda de Google Maps (la esquina puede confundirla).
+  street: "Alvear 850",
   city: "Quilmes Centro, Buenos Aires",
-  hours: ["Martes a viernes de 10 a 19 hs", "Sábados de 10 a 18 hs"],
+  hours: [
+    "Martes a jueves: 10 a 13 - 15 a 20hs",
+    "Viernes y sábados: 10 a 13 - 15 a 21hs",
+    "Domingos: apertura sujeta a eventos",
+  ],
   bank: {
     alias: "valentin.bonani",
     holder: "Valentin Bonani",
@@ -38,7 +44,7 @@ export function whatsappUrl(message?: string) {
 
 export const instagramUrl = `https://instagram.com/${SITE.instagram}`;
 
-const mapsQuery = encodeURIComponent(`${SITE.address}, Quilmes, Buenos Aires`);
+const mapsQuery = encodeURIComponent(`${SITE.street}, Quilmes, Buenos Aires`);
 
 export const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`;
 

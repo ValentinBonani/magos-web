@@ -306,7 +306,7 @@ el cliente paga). Medidas:
 
 **Catálogo y páginas**
 6d. Lista definitiva de categorías (se puede ajustar después desde el panel).
-6e. Contenido de Nosotros (texto, fotos del local) y Contacto (dirección, horarios,
+6e. Contenido de Nosotros (texto ya definido; faltan fotos del local) y Contacto (dirección, horarios,
     mapa, teléfono/WhatsApp, ¿formulario de contacto?).
 
 **Envíos**
@@ -333,4 +333,5 @@ el cliente paga). Medidas:
 - Textos/fotos para Nosotros; dirección, horarios y teléfono/WhatsApp para Contacto
   y retiro (6e).
 - Datos reales (hoy hay provisorios en `src/lib/site.ts`): WhatsApp, Instagram,
-  dirección, horarios y datos bancarios.
+  dirección y datos bancarios. Horarios ya definidos (mar a jue 10–13 y 15–20; vie y
+  sáb 10–13 y 15–21; domingos sujeto a eventos).
