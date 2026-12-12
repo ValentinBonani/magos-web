@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
+  consumables,
   orderItems,
   orders,
   products,
@@ -347,18 +348,50 @@ export async function cancelByCustomer(token: string) {
 
 // ---------- Mostrador ----------
 
-// Venta en el local: descuenta el stock y queda registrada como entregada.
+// Consumibles (bebidas, café...): precio y costo desde la base, sin stock.
+async function priceConsumables(lines: { consumableId: string; quantity: number }[]) {
+  const quantities = new Map<string, number>();
+  for (const l of lines) quantities.set(l.consumableId, (quantities.get(l.consumableId) ?? 0) + l.quantity);
+  if (quantities.size === 0) return [];
+  const rows = await db.select().from(consumables).where(inArray(consumables.id, [...quantities.keys()]));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return [...quantities].map(([consumableId, quantity]) => {
+    const c = byId.get(consumableId);
+    if (!c) throw new OrderError("Uno de los consumibles ya no existe.");
+    return {
+      productId: null,
+      consumableId,
+      isConsumable: true,
+      name: c.name,
+      unitPrice: c.price,
+      unitCost: c.cost,
+      quantity,
+    };
+  });
+}
+
+// Venta en el local: descuenta el stock y queda registrada como entregada. Los
+// consumibles no llevan descuento por medio de pago: el % se aplica solo a los productos.
 export async function createCounterSale(input: {
   lines: CartLine[];
+  consumableLines?: { consumableId: string; quantity: number }[];
   paymentMethod: CounterPaymentMethod;
   customerName: string | null;
 }) {
   const quantities = mergeLines(input.lines);
-  if (quantities.size === 0) throw new OrderError("Agregá al menos un producto.");
-  const items = await priceItems(quantities, { allowHidden: true });
+  const extras = await priceConsumables(input.consumableLines ?? []);
+  if (quantities.size === 0 && extras.length === 0) throw new OrderError("Agregá al menos un producto.");
+  const items = quantities.size > 0 ? await priceItems(quantities, { allowHidden: true }) : [];
 
-  const subtotal = items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
-  const totals = computeTotals(subtotal, discountFor(input.paymentMethod, await getSettings()));
+  const productsSubtotal = items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
+  const extrasSubtotal = extras.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
+  const discountPercent = items.length > 0 ? discountFor(input.paymentMethod, await getSettings()) : 0;
+  const productTotals = computeTotals(productsSubtotal, discountPercent);
+  const totals = {
+    ...productTotals,
+    subtotal: productsSubtotal + extrasSubtotal,
+    total: productTotals.total + extrasSubtotal,
+  };
 
   return db.transaction(async (tx) => {
     await reserveStock(tx, items);
@@ -378,7 +411,7 @@ export async function createCounterSale(input: {
         expiresAt: null,
       })
       .returning();
-    await tx.insert(orderItems).values(items.map((i) => ({ ...i, orderId: created.id })));
+    await tx.insert(orderItems).values([...items, ...extras].map((i) => ({ ...i, orderId: created.id })));
     return created;
   });
 }

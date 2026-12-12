@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   check,
   index,
@@ -244,6 +245,10 @@ export const orderItems = pgTable(
     // ganancia). Vacío en ventas de productos sin costo cargado.
     unitCost: integer("unit_cost"),
     quantity: integer("quantity").notNull(),
+    // Consumible (bebida, café...) vendido en el mostrador: no lleva descuento por medio
+    // de pago ni stock. consumableId queda vacío si el consumible se borra.
+    isConsumable: boolean("is_consumable").notNull().default(false),
+    consumableId: uuid("consumable_id").references((): AnyPgColumn => consumables.id, { onDelete: "set null" }),
   },
   (t) => [
     index("order_items_order_idx").on(t.orderId),

@@ -1,10 +1,11 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import Link from "next/link";
 import { db } from "@/db";
-import { orders, products, type CounterPaymentMethod } from "@/db/schema";
+import { consumables, orders, products, sessionPayments, tableSessions, type PaymentMethod } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
 import { COUNTER_PAYMENT_LABELS, formatDateTime } from "@/lib/order-rules";
+import { compareNames } from "@/lib/play-tables";
 import { getSettings } from "@/lib/settings";
 import { StatusBadge } from "../pedidos/status-badge";
 import { CounterForm } from "./counter-form";
@@ -14,26 +15,44 @@ const startOfToday = sql`date_trunc('day', now() at time zone 'America/Argentina
 
 export default async function CounterPage() {
   await requireAdmin();
-  const [catalog, settings, today] = await Promise.all([
+  const [catalog, menu, settings, today, tablesToday] = await Promise.all([
     db
       .select({ id: products.id, name: products.name, price: products.price, stock: products.stock, active: products.active })
       .from(products)
       .orderBy(asc(products.name)),
+    db.select({ id: consumables.id, name: consumables.name, price: consumables.price }).from(consumables),
     getSettings(),
     db
       .select()
       .from(orders)
       .where(and(eq(orders.channel, "mostrador"), sql`${orders.createdAt} >= ${startOfToday}`))
       .orderBy(desc(orders.createdAt)),
+    // Mesas cobradas hoy (por la hora en que se liberaron).
+    db
+      .select({ id: tableSessions.id, total: tableSessions.total })
+      .from(tableSessions)
+      .where(and(eq(tableSessions.status, "cerrada"), gte(tableSessions.closedAt, startOfToday))),
   ]);
+  menu.sort(compareNames);
+  const tablePayments = tablesToday.length
+    ? await db
+        .select({ method: sessionPayments.method, amount: sessionPayments.amount })
+        .from(sessionPayments)
+        .where(inArray(sessionPayments.sessionId, tablesToday.map((t) => t.id)))
+    : [];
 
   const sold = today.filter((o) => o.status === "entregado");
-  const byMethod = new Map<CounterPaymentMethod, number>();
-  for (const o of sold) {
-    const method = o.paymentMethod as CounterPaymentMethod;
-    byMethod.set(method, (byMethod.get(method) ?? 0) + o.total);
-  }
+  const byMethod = new Map<PaymentMethod, number>();
+  for (const o of sold) byMethod.set(o.paymentMethod, (byMethod.get(o.paymentMethod) ?? 0) + o.total);
   const totalToday = sold.reduce((sum, o) => sum + o.total, 0);
+
+  const tablesByMethod = new Map<PaymentMethod, number>();
+  for (const p of tablePayments) tablesByMethod.set(p.method, (tablesByMethod.get(p.method) ?? 0) + p.amount);
+  const tablesTotal = tablesToday.reduce((sum, t) => sum + (t.total ?? 0), 0);
+
+  // Total del día del local (mostrador + mesas), por medio de pago: para facturar.
+  const dayByMethod = new Map(byMethod);
+  for (const [m, amount] of tablesByMethod) dayByMethod.set(m, (dayByMethod.get(m) ?? 0) + amount);
 
   return (
     <div className="space-y-8">
@@ -41,6 +60,7 @@ export default async function CounterPage() {
 
       <CounterForm
         products={catalog}
+        consumables={menu}
         transferDiscount={settings.transferDiscountPercent}
         cashDiscount={settings.cashDiscountPercent}
       />
@@ -74,6 +94,29 @@ export default async function CounterPage() {
         <p className="text-xs text-muted-foreground">
           Para anular una venta, abrila. Todas las ventas quedan también en Pedidos → Mostrador.
         </p>
+      </section>
+
+      <section className="space-y-2">
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h2 className="text-xl font-semibold">Mesas de hoy</h2>
+          <p className="text-sm text-muted-foreground">
+            {tablesToday.length} {tablesToday.length === 1 ? "mesa cobrada" : "mesas cobradas"} · {formatPrice(tablesTotal)}
+            {[...tablesByMethod].map(([method, total]) => ` · ${COUNTER_PAYMENT_LABELS[method]} ${formatPrice(total)}`)}
+          </p>
+          <Link href="/admin/mesas/historial" className="text-sm text-primary hover:underline">
+            Ver detalle
+          </Link>
+        </div>
+      </section>
+
+      <section className="space-y-2 rounded-xl border p-4">
+        <h2 className="text-xl font-semibold">Total del día (mostrador + mesas)</h2>
+        <p className="text-2xl font-semibold">{formatPrice(totalToday + tablesTotal)}</p>
+        {dayByMethod.size > 0 && (
+          <p className="text-sm text-muted-foreground">
+            {[...dayByMethod].map(([method, total]) => `${COUNTER_PAYMENT_LABELS[method]} ${formatPrice(total)}`).join(" · ")}
+          </p>
+        )}
       </section>
     </div>
   );

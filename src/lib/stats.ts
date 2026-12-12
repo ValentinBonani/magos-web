@@ -1,10 +1,20 @@
-import { and, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { orderItems, orders, type Channel, type OrderStatus } from "@/db/schema";
+import {
+  orderItems,
+  orders,
+  sessionItems,
+  sessionPlayers,
+  tableSessions,
+  type Channel,
+  type OrderStatus,
+} from "@/db/schema";
 
-// Estadísticas de ventas (ver requerimientos). Cuentan los pedidos web cobrados y las
-// ventas del mostrador (que quedan "entregado"); las anuladas quedan "cancelado".
-// Cada venta se ubica por la fecha del pedido, en horario de Argentina (UTC-3 todo el año).
+// Estadísticas de ventas (ver requerimientos). Cuentan los pedidos web cobrados, las
+// ventas del mostrador (que quedan "entregado"; las anuladas quedan "cancelado") y las
+// mesas de juego cobradas (canal "mesas"; las anuladas no cuentan).
+// Cada venta se ubica por la fecha del pedido (las mesas, por la hora en que se
+// liberaron), en horario de Argentina (UTC-3 todo el año).
 export const SOLD_STATUSES: OrderStatus[] = ["pagado", "listo_para_retirar", "entregado"];
 
 const TIME_ZONE = "America/Argentina/Buenos_Aires";
@@ -153,72 +163,128 @@ function soldBetween(from: string, to: string) {
   );
 }
 
+function closedBetween(from: string, to: string) {
+  return and(
+    eq(tableSessions.status, "cerrada"),
+    gte(tableSessions.closedAt, new Date(`${from}T00:00:00-03:00`)),
+    lt(tableSessions.closedAt, new Date(`${addDays(to, 1)}T00:00:00-03:00`)),
+  );
+}
+
+export type StatsChannel = Channel | "mesas";
+export const STATS_CHANNELS: readonly StatsChannel[] = ["web", "mostrador", "mesas"];
+
 // Lo cobrado: con el descuento y sin el envío.
 const amount = sql<number>`coalesce(sum(${orders.total} - ${orders.shippingCost}), 0)::int`;
 
 export type ChannelTotals = { amount: number; count: number };
-export type Summary = Record<Channel | "all", ChannelTotals>;
+export type Summary = Record<StatsChannel | "all", ChannelTotals>;
 
 export async function salesSummary(from: string, to: string): Promise<Summary> {
-  const rows = await db
-    .select({ channel: orders.channel, amount, count: sql<number>`count(*)::int` })
-    .from(orders)
-    .where(soldBetween(from, to))
-    .groupBy(orders.channel);
+  const [rows, [mesas]] = await Promise.all([
+    db
+      .select({ channel: orders.channel, amount, count: sql<number>`count(*)::int` })
+      .from(orders)
+      .where(soldBetween(from, to))
+      .groupBy(orders.channel),
+    db
+      .select({
+        amount: sql<number>`coalesce(sum(${tableSessions.total}), 0)::int`,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(tableSessions)
+      .where(closedBetween(from, to)),
+  ]);
   const get = (c: Channel) => rows.find((r) => r.channel === c) ?? { amount: 0, count: 0 };
   const web = get("web");
   const mostrador = get("mostrador");
   return {
     web: { amount: web.amount, count: web.count },
     mostrador: { amount: mostrador.amount, count: mostrador.count },
-    all: { amount: web.amount + mostrador.amount, count: web.count + mostrador.count },
+    mesas: { amount: mesas.amount, count: mesas.count },
+    all: {
+      amount: web.amount + mostrador.amount + mesas.amount,
+      count: web.count + mostrador.count + mesas.count,
+    },
   };
 }
+
+// Lo cobrado por un renglón: los productos llevan el descuento del pedido; los
+// consumibles, no.
+const itemCharged = sql`round(${orderItems.unitPrice} * ${orderItems.quantity} * (100 - case when ${orderItems.isConsumable} then 0 else ${orders.discountPercent} end) / 100.0)`;
 
 // Ganancia = lo cobrado por cada renglón (con el descuento del pedido) menos el precio
 // de adquisición que tenía el producto al venderse. Los renglones sin costo (productos
 // cargados antes de que existiera, o ventas anteriores) no se cuentan: `uncovered` es
-// lo vendido en esos renglones.
+// lo vendido en esos renglones. En las mesas, los turnos son ganancia completa y los
+// consumos, precio menos costo.
 export type ProfitTotals = { profit: number; uncovered: number };
-export type ProfitSummary = Record<Channel | "all", ProfitTotals>;
+export type ProfitSummary = Record<StatsChannel | "all", ProfitTotals>;
 
 export async function profitSummary(from: string, to: string): Promise<ProfitSummary> {
-  const charged = sql`round(${orderItems.unitPrice} * ${orderItems.quantity} * (100 - ${orders.discountPercent}) / 100.0)`;
-  const rows = await db
-    .select({
-      channel: orders.channel,
-      profit: sql<number>`coalesce(sum(${charged} - ${orderItems.unitCost} * ${orderItems.quantity}) filter (where ${orderItems.unitCost} is not null), 0)::int`,
-      uncovered: sql<number>`coalesce(sum(${charged}) filter (where ${orderItems.unitCost} is null), 0)::int`,
-    })
-    .from(orderItems)
-    .innerJoin(orders, sql`${orders.id} = ${orderItems.orderId}`)
-    .where(soldBetween(from, to))
-    .groupBy(orders.channel);
+  const [rows, [turns], [consumed]] = await Promise.all([
+    db
+      .select({
+        channel: orders.channel,
+        profit: sql<number>`coalesce(sum(${itemCharged} - ${orderItems.unitCost} * ${orderItems.quantity}) filter (where ${orderItems.unitCost} is not null), 0)::int`,
+        uncovered: sql<number>`coalesce(sum(${itemCharged}) filter (where ${orderItems.unitCost} is null), 0)::int`,
+      })
+      .from(orderItems)
+      .innerJoin(orders, sql`${orders.id} = ${orderItems.orderId}`)
+      .where(soldBetween(from, to))
+      .groupBy(orders.channel),
+    db
+      .select({ amount: sql<number>`coalesce(sum(${sessionPlayers.price}), 0)::int` })
+      .from(sessionPlayers)
+      .innerJoin(tableSessions, eq(tableSessions.id, sessionPlayers.sessionId))
+      .where(closedBetween(from, to)),
+    db
+      .select({
+        profit: sql<number>`coalesce(sum((${sessionItems.unitPrice} - ${sessionItems.unitCost}) * ${sessionItems.quantity}) filter (where ${sessionItems.unitCost} is not null), 0)::int`,
+        uncovered: sql<number>`coalesce(sum(${sessionItems.unitPrice} * ${sessionItems.quantity}) filter (where ${sessionItems.unitCost} is null), 0)::int`,
+      })
+      .from(sessionItems)
+      .innerJoin(tableSessions, eq(tableSessions.id, sessionItems.sessionId))
+      .where(closedBetween(from, to)),
+  ]);
   const get = (c: Channel) => rows.find((r) => r.channel === c) ?? { profit: 0, uncovered: 0 };
   const web = get("web");
   const mostrador = get("mostrador");
+  const mesas = { profit: turns.amount + consumed.profit, uncovered: consumed.uncovered };
   return {
     web: { profit: web.profit, uncovered: web.uncovered },
     mostrador: { profit: mostrador.profit, uncovered: mostrador.uncovered },
-    all: { profit: web.profit + mostrador.profit, uncovered: web.uncovered + mostrador.uncovered },
+    mesas,
+    all: {
+      profit: web.profit + mostrador.profit + mesas.profit,
+      uncovered: web.uncovered + mostrador.uncovered + mesas.uncovered,
+    },
   };
 }
 
 // Más de 3 meses: el gráfico agrupa por mes en lugar de por día.
 const MAX_DAILY_BARS = 92;
 
-export type ChartBar = { key: string; label: string; web: number; mostrador: number };
+export type ChartBar = { key: string; label: string } & Record<StatsChannel, number>;
 
 export async function salesChart(from: string, to: string): Promise<{ unit: "dia" | "mes"; bars: ChartBar[] }> {
   const unit = daysBetween(from, to) + 1 > MAX_DAILY_BARS ? "mes" : "dia";
   const format = unit === "mes" ? "YYYY-MM" : "YYYY-MM-DD";
   // Literales (constantes) para que el GROUP BY coincida con el SELECT.
   const bucket = sql<string>`to_char(${orders.createdAt} at time zone '${sql.raw(TIME_ZONE)}', '${sql.raw(format)}')`;
-  const rows = await db
-    .select({ bucket, channel: orders.channel, amount })
-    .from(orders)
-    .where(soldBetween(from, to))
-    .groupBy(bucket, orders.channel);
+  const tableBucket = sql<string>`to_char(${tableSessions.closedAt} at time zone '${sql.raw(TIME_ZONE)}', '${sql.raw(format)}')`;
+  const [rows, tableRows] = await Promise.all([
+    db
+      .select({ bucket, channel: orders.channel, amount })
+      .from(orders)
+      .where(soldBetween(from, to))
+      .groupBy(bucket, orders.channel),
+    db
+      .select({ bucket: tableBucket, amount: sql<number>`coalesce(sum(${tableSessions.total}), 0)::int` })
+      .from(tableSessions)
+      .where(closedBetween(from, to))
+      .groupBy(tableBucket),
+  ]);
 
   // Una barra por día (o mes) del período, aunque no haya ventas.
   const bars: ChartBar[] = [];
@@ -230,18 +296,23 @@ export async function salesChart(from: string, to: string): Promise<{ unit: "dia
       label: unit === "mes" ? shortMonth.format(date) : shortDate.format(date),
       web: 0,
       mostrador: 0,
+      mesas: 0,
     });
   }
   for (const r of rows) {
     const bar = bars.find((b) => b.key === r.bucket);
     if (bar) bar[r.channel] += r.amount;
   }
+  for (const r of tableRows) {
+    const bar = bars.find((b) => b.key === r.bucket);
+    if (bar) bar.mesas += r.amount;
+  }
   return { unit, bars };
 }
 
 export type TopProduct = { productId: string | null; name: string; units: number; amount: number };
 
-// Por producto (o por nombre, si el producto se borró). La plata de cada renglón lleva
+// Por producto (o por nombre, si el producto se borró). Sin consumibles. La plata de cada renglón lleva
 // el descuento del pedido (redondeado), así que la suma puede diferir unos pesos del total.
 export async function productSales(from: string, to: string): Promise<TopProduct[]> {
   const key = sql`coalesce(${orderItems.productId}::text, 'nombre:' || ${orderItems.name})`;
@@ -251,10 +322,10 @@ export async function productSales(from: string, to: string): Promise<TopProduct
       // El nombre más reciente con el que se vendió.
       name: sql<string>`(array_agg(${orderItems.name} order by ${orders.createdAt} desc))[1]`,
       units: sql<number>`sum(${orderItems.quantity})::int`,
-      amount: sql<number>`sum(round(${orderItems.unitPrice} * ${orderItems.quantity} * (100 - ${orders.discountPercent}) / 100.0))::int`,
+      amount: sql<number>`sum(${itemCharged})::int`,
     })
     .from(orderItems)
     .innerJoin(orders, sql`${orders.id} = ${orderItems.orderId}`)
-    .where(soldBetween(from, to))
+    .where(and(soldBetween(from, to), eq(orderItems.isConsumable, false)))
     .groupBy(key);
 }

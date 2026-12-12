@@ -4,11 +4,15 @@ import { useState } from "react";
 import { formatPrice } from "@/lib/format";
 import type { ChartBar } from "@/lib/stats";
 
-// Colores validados para daltonismo (web = azul, mostrador = naranja).
+// Colores validados para daltonismo (web = azul, mostrador = naranja, mesas = aqua).
+// Se apilan en este orden, de abajo hacia arriba.
 const SERIES = [
   { key: "web", label: "Web", color: "#2a78d6" },
   { key: "mostrador", label: "Mostrador", color: "#eb6834" },
+  { key: "mesas", label: "Mesas", color: "#00b894" },
 ] as const;
+
+const barTotal = (b: ChartBar) => SERIES.reduce((sum, s) => sum + b[s.key], 0);
 
 const HEIGHT = 220;
 const MAX_X_LABELS = 8;
@@ -26,7 +30,7 @@ const compact = new Intl.NumberFormat("es-AR", { notation: "compact", maximumFra
 
 export function SalesChart({ bars, unit }: { bars: ChartBar[]; unit: "dia" | "mes" }) {
   const [active, setActive] = useState<number | null>(null);
-  const max = niceMax(Math.max(0, ...bars.map((b) => b.web + b.mostrador)));
+  const max = niceMax(Math.max(0, ...bars.map(barTotal)));
   const ticks = [max / 3, (2 * max) / 3, max];
   const labelEvery = Math.ceil(bars.length / MAX_X_LABELS);
   const current = active === null ? null : bars[active];
@@ -72,18 +76,16 @@ export function SalesChart({ bars, unit }: { bars: ChartBar[]; unit: "dia" | "me
                   onClick={() => setActive(i)}
                   style={{ opacity: active === null || active === i ? 1 : 0.55 }}
                 >
-                  {b.mostrador > 0 && (
-                    <div
-                      className="rounded-t-[4px]"
-                      style={{ height: `${(b.mostrador / max) * 100}%`, background: SERIES[1].color }}
-                    />
-                  )}
-                  {b.web > 0 && (
-                    <div
-                      className={b.mostrador > 0 ? "" : "rounded-t-[4px]"}
-                      style={{ height: `${(b.web / max) * 100}%`, background: SERIES[0].color }}
-                    />
-                  )}
+                  {[...SERIES]
+                    .reverse()
+                    .filter((s) => b[s.key] > 0)
+                    .map((s, j) => (
+                      <div
+                        key={s.key}
+                        className={j === 0 ? "rounded-t-[4px]" : ""}
+                        style={{ height: `${(b[s.key] / max) * 100}%`, background: s.color }}
+                      />
+                    ))}
                 </div>
               ))}
             </div>
@@ -109,7 +111,7 @@ export function SalesChart({ bars, unit }: { bars: ChartBar[]; unit: "dia" | "me
                 ))}
                 <p className="mt-1 flex justify-between border-t pt-1 font-medium">
                   <span>Total</span>
-                  <span>{formatPrice(current.web + current.mostrador)}</span>
+                  <span>{formatPrice(barTotal(current))}</span>
                 </p>
               </div>
             )}
@@ -138,8 +140,11 @@ export function SalesChart({ bars, unit }: { bars: ChartBar[]; unit: "dia" | "me
           <thead>
             <tr className="border-b text-left text-muted-foreground">
               <th className="py-1 font-medium">{unit === "mes" ? "Mes" : "Día"}</th>
-              <th className="py-1 text-right font-medium">Web</th>
-              <th className="py-1 text-right font-medium">Mostrador</th>
+              {SERIES.map((s) => (
+                <th key={s.key} className="py-1 text-right font-medium">
+                  {s.label}
+                </th>
+              ))}
               <th className="py-1 text-right font-medium">Total</th>
             </tr>
           </thead>
@@ -147,9 +152,12 @@ export function SalesChart({ bars, unit }: { bars: ChartBar[]; unit: "dia" | "me
             {bars.map((b) => (
               <tr key={b.key} className="border-b last:border-0">
                 <td className="py-1">{b.label}</td>
-                <td className="py-1 text-right">{formatPrice(b.web)}</td>
-                <td className="py-1 text-right">{formatPrice(b.mostrador)}</td>
-                <td className="py-1 text-right font-medium">{formatPrice(b.web + b.mostrador)}</td>
+                {SERIES.map((s) => (
+                  <td key={s.key} className="py-1 text-right">
+                    {formatPrice(b[s.key])}
+                  </td>
+                ))}
+                <td className="py-1 text-right font-medium">{formatPrice(barTotal(b))}</td>
               </tr>
             ))}
           </tbody>

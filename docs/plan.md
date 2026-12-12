@@ -235,9 +235,18 @@ Pasos:
   día y por medio de pago. Detalle (`/admin/mesas/historial/[id]`) con personas,
   consumos, pagos y botón para anular una mesa cobrada (con motivo). ⬜ Prueba del
   dueño.
-- ⬜ 8d. Integración: canal "Mesas" en el resumen del día y en estadísticas;
-  consumibles vendibles desde el Mostrador.
-- ⬜ Prueba del dueño.
+- 🟡 8d. Integración (migración `0017_consumibles_mostrador`, aplicada:
+  `order_items.is_consumable` y `consumable_id`).
+  - **Mostrador:** el buscador también encuentra consumibles (sin stock); el descuento
+    por medio de pago se aplica solo a los productos. Debajo de "Ventas de hoy": "Mesas
+    de hoy" (cobradas, total y por medio de pago) y "Total del día (mostrador +
+    mesas)" por medio de pago, para facturar.
+  - **Estadísticas:** canal "Mesas" (mesas cobradas, por la hora en que se liberaron)
+    en total, ganancia (turnos completos; consumos, precio − costo), ventas y ticket
+    promedio, y tercera serie en el gráfico (aqua #00b894, validada para daltonismo).
+    "Más vendidos" sigue siendo solo de productos.
+  - Prueba automática (12 casos: mesas, consumibles en mostrador, estadísticas) OK.
+- ⬜ Prueba del dueño de toda la etapa (todavía sin subir a GitHub).
 
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).

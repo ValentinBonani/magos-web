@@ -8,14 +8,17 @@ import { createCounterSale, OrderError } from "@/lib/orders";
 
 export type SaleResult = { error?: string; sale?: { id: string; number: number; total: number } };
 
-const schema = z.object({
-  lines: z
-    .array(z.object({ productId: z.uuid(), quantity: z.number().int().min(1).max(999) }))
-    .min(1, "Agregá al menos un producto.")
-    .max(100),
-  paymentMethod: z.enum(COUNTER_PAYMENT_METHODS, { error: "Elegí el medio de pago." }),
-  customerName: z.string().trim().max(100),
-});
+const schema = z
+  .object({
+    lines: z.array(z.object({ productId: z.uuid(), quantity: z.number().int().min(1).max(999) })).max(100),
+    consumableLines: z
+      .array(z.object({ consumableId: z.uuid(), quantity: z.number().int().min(1).max(999) }))
+      .max(100)
+      .default([]),
+    paymentMethod: z.enum(COUNTER_PAYMENT_METHODS, { error: "Elegí el medio de pago." }),
+    customerName: z.string().trim().max(100),
+  })
+  .refine((d) => d.lines.length + d.consumableLines.length > 0, "Agregá al menos un producto.");
 
 export async function registerSale(input: z.input<typeof schema>): Promise<SaleResult> {
   await requireAdmin();

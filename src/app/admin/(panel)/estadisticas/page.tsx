@@ -14,7 +14,9 @@ import {
   resolvePeriod,
   salesChart,
   salesSummary,
+  STATS_CHANNELS,
   type ChannelTotals,
+  type StatsChannel,
   type TopProduct,
 } from "@/lib/stats";
 import { SalesChart } from "./sales-chart";
@@ -23,6 +25,13 @@ const TOP_LIMIT = 10;
 
 // "2026-11-03" -> "03/11/2026"
 const dmy = (day: string) => day.split("-").reverse().join("/");
+
+const CHANNEL_LABELS: Record<StatsChannel, string> = { web: "Web", mostrador: "Mostrador", mesas: "Mesas" };
+
+// Un valor por canal, ya formateado.
+function byChannel(fn: (c: StatsChannel) => string) {
+  return Object.fromEntries(STATS_CHANNELS.map((c) => [c, fn(c)])) as Record<StatsChannel, string>;
+}
 
 const average = (t: ChannelTotals) => (t.count > 0 ? Math.round(t.amount / t.count) : 0);
 
@@ -50,8 +59,7 @@ function StatTile(props: {
   now: number;
   before: number;
   prevLabel: string;
-  web: string;
-  mostrador: string;
+  parts: Record<StatsChannel, string>;
   note?: string;
 }) {
   return (
@@ -61,7 +69,7 @@ function StatTile(props: {
         <p className="text-3xl font-semibold tabular-nums">{props.value}</p>
         <Change now={props.now} before={props.before} prevLabel={props.prevLabel} />
         <p className="pt-1 text-xs text-muted-foreground">
-          Web {props.web} · Mostrador {props.mostrador}
+          {STATS_CHANNELS.map((c) => `${CHANNEL_LABELS[c]} ${props.parts[c]}`).join(" · ")}
         </p>
         {props.note && <p className="text-xs text-amber-700 dark:text-amber-400">{props.note}</p>}
       </CardContent>
@@ -138,8 +146,10 @@ export default async function StatsPage({ searchParams }: PageProps<"/admin/esta
       <div>
         <h1 className="text-2xl font-semibold">Estadísticas</h1>
         <p className="text-sm text-muted-foreground">
-          Pedidos web cobrados (pagados, listos para retirar o entregados) y ventas del
-          mostrador, por fecha del pedido. Montos con descuento y sin envío.
+          Pedidos web cobrados (pagados, listos para retirar o entregados), ventas del
+          mostrador y mesas cobradas, por fecha del pedido (las mesas, por la hora en que se
+          liberaron). Montos con descuento y sin envío. En la ganancia, los turnos de las
+          mesas cuentan completos. Más vendidos: solo productos (sin consumibles ni turnos).
         </p>
       </div>
 
@@ -191,8 +201,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/admin/esta
           now={summary.all.amount}
           before={prev.all.amount}
           prevLabel={period.prevLabel}
-          web={formatPrice(summary.web.amount)}
-          mostrador={formatPrice(summary.mostrador.amount)}
+          parts={byChannel((c) => formatPrice(summary[c].amount))}
         />
         <StatTile
           title="Ganancia"
@@ -200,11 +209,10 @@ export default async function StatsPage({ searchParams }: PageProps<"/admin/esta
           now={profit.all.profit}
           before={prevProfit.all.profit}
           prevLabel={period.prevLabel}
-          web={formatPrice(profit.web.profit)}
-          mostrador={formatPrice(profit.mostrador.profit)}
+          parts={byChannel((c) => formatPrice(profit[c].profit))}
           note={
             profit.all.uncovered > 0
-              ? `No incluye ${formatPrice(profit.all.uncovered)} vendidos de productos sin precio de adquisición.`
+              ? `No incluye ${formatPrice(profit.all.uncovered)} vendidos de productos o consumibles sin costo cargado.`
               : undefined
           }
         />
@@ -214,8 +222,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/admin/esta
           now={summary.all.count}
           before={prev.all.count}
           prevLabel={period.prevLabel}
-          web={String(summary.web.count)}
-          mostrador={String(summary.mostrador.count)}
+          parts={byChannel((c) => String(summary[c].count))}
         />
         <StatTile
           title="Ticket promedio"
@@ -223,8 +230,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/admin/esta
           now={average(summary.all)}
           before={average(prev.all)}
           prevLabel={period.prevLabel}
-          web={formatPrice(average(summary.web))}
-          mostrador={formatPrice(average(summary.mostrador))}
+          parts={byChannel((c) => formatPrice(average(summary[c])))}
         />
       </div>
 

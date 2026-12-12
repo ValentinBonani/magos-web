@@ -11,6 +11,19 @@ import { cn } from "@/lib/utils";
 import { registerSale, type SaleResult } from "./actions";
 
 type Product = { id: string; name: string; price: number; stock: number; active: boolean };
+type Consumable = { id: string; name: string; price: number };
+
+// Lo que se puede vender: productos de la tienda (con stock) y consumibles (sin stock ni
+// descuento). La clave distingue unos de otros.
+type Sellable = {
+  key: string;
+  kind: "producto" | "consumible";
+  id: string;
+  name: string;
+  price: number;
+  stock: number; // Infinity en los consumibles
+  active: boolean;
+};
 
 // Sin acentos ni mayúsculas, para buscar "catan" y encontrar "Catán".
 function normalize(text: string) {
@@ -21,58 +34,77 @@ const MAX_RESULTS = 8;
 
 export function CounterForm({
   products,
+  consumables,
   transferDiscount,
   cashDiscount,
 }: {
   products: Product[];
+  consumables: Consumable[];
   transferDiscount: number;
   cashDiscount: number;
 }) {
   const [query, setQuery] = useState("");
-  const [ticket, setTicket] = useState<{ productId: string; quantity: number }[]>([]);
+  const [ticket, setTicket] = useState<{ key: string; quantity: number }[]>([]);
   const [method, setMethod] = useState<CounterPaymentMethod | null>(null);
   const [customerName, setCustomerName] = useState("");
   const [result, setResult] = useState<SaleResult>({});
   const [pending, startTransition] = useTransition();
   const searchRef = useRef<HTMLInputElement>(null);
 
-  const byId = new Map(products.map((p) => [p.id, p]));
-  const inTicket = (id: string) => ticket.find((l) => l.productId === id)?.quantity ?? 0;
+  const sellables: Sellable[] = [
+    ...products.map((p) => ({ ...p, key: `p:${p.id}`, kind: "producto" as const })),
+    ...consumables.map((c) => ({ ...c, key: `c:${c.id}`, kind: "consumible" as const, stock: Infinity, active: true })),
+  ];
+  const byKey = new Map(sellables.map((p) => [p.key, p]));
+  const inTicket = (key: string) => ticket.find((l) => l.key === key)?.quantity ?? 0;
 
   const words = normalize(query).split(/\s+/).filter(Boolean);
   const matches =
     words.length === 0
       ? []
-      : products.filter((p) => words.every((w) => normalize(p.name).includes(w))).slice(0, MAX_RESULTS);
+      : sellables.filter((p) => words.every((w) => normalize(p.name).includes(w))).slice(0, MAX_RESULTS);
 
-  function add(product: Product) {
-    if (inTicket(product.id) >= product.stock) return;
+  function add(item: Sellable) {
+    if (inTicket(item.key) >= item.stock) return;
     setResult({});
     setTicket((current) =>
-      current.some((l) => l.productId === product.id)
-        ? current.map((l) => (l.productId === product.id ? { ...l, quantity: l.quantity + 1 } : l))
-        : [...current, { productId: product.id, quantity: 1 }],
+      current.some((l) => l.key === item.key)
+        ? current.map((l) => (l.key === item.key ? { ...l, quantity: l.quantity + 1 } : l))
+        : [...current, { key: item.key, quantity: 1 }],
     );
     setQuery("");
     searchRef.current?.focus();
   }
 
-  function setQuantity(productId: string, quantity: number) {
+  function setQuantity(key: string, quantity: number) {
     setTicket((current) =>
-      quantity <= 0
-        ? current.filter((l) => l.productId !== productId)
-        : current.map((l) => (l.productId === productId ? { ...l, quantity } : l)),
+      quantity <= 0 ? current.filter((l) => l.key !== key) : current.map((l) => (l.key === key ? { ...l, quantity } : l)),
     );
   }
 
-  const subtotal = ticket.reduce((sum, l) => sum + (byId.get(l.productId)?.price ?? 0) * l.quantity, 0);
+  const lineTotal = (l: { key: string; quantity: number }) => (byKey.get(l.key)?.price ?? 0) * l.quantity;
+  const productLines = ticket.filter((l) => byKey.get(l.key)?.kind === "producto");
+  const consumableLines = ticket.filter((l) => byKey.get(l.key)?.kind === "consumible");
   const percent = method === "efectivo" ? cashDiscount : method === "transferencia" ? transferDiscount : 0;
-  const totals = computeTotals(subtotal, percent);
+  // El descuento se aplica solo a los productos (los consumibles no llevan).
+  const productTotals = computeTotals(productLines.reduce((sum, l) => sum + lineTotal(l), 0), percent);
+  const extras = consumableLines.reduce((sum, l) => sum + lineTotal(l), 0);
+  const totals = {
+    subtotal: productTotals.subtotal + extras,
+    discountPercent: productTotals.discountPercent,
+    discountAmount: productTotals.discountAmount,
+    total: productTotals.total + extras,
+  };
 
   function submit() {
     if (!method || ticket.length === 0) return;
     startTransition(async () => {
-      const r = await registerSale({ lines: ticket, paymentMethod: method, customerName });
+      const r = await registerSale({
+        lines: productLines.map((l) => ({ productId: byKey.get(l.key)!.id, quantity: l.quantity })),
+        consumableLines: consumableLines.map((l) => ({ consumableId: byKey.get(l.key)!.id, quantity: l.quantity })),
+        paymentMethod: method,
+        customerName,
+      });
       setResult(r);
       if (r.sale) {
         setTicket([]);
@@ -95,12 +127,12 @@ export function CounterForm({
               // Enter agrega el primer resultado con stock.
               if (e.key === "Enter") {
                 e.preventDefault();
-                const first = matches.find((p) => inTicket(p.id) < p.stock);
+                const first = matches.find((p) => inTicket(p.key) < p.stock);
                 if (first) add(first);
               }
               if (e.key === "Escape") setQuery("");
             }}
-            placeholder="Buscar producto por nombre…"
+            placeholder="Buscar producto o consumible por nombre…"
             autoFocus
             className="h-11 text-base"
           />
@@ -108,9 +140,9 @@ export function CounterForm({
             <ul className="absolute inset-x-0 top-full z-10 mt-1 divide-y rounded-lg border bg-background shadow-lg">
               {matches.length === 0 && <li className="px-3 py-2 text-sm text-muted-foreground">Sin resultados.</li>}
               {matches.map((p) => {
-                const left = p.stock - inTicket(p.id);
+                const left = p.stock - inTicket(p.key);
                 return (
-                  <li key={p.id}>
+                  <li key={p.key}>
                     <button
                       type="button"
                       onClick={() => add(p)}
@@ -121,7 +153,9 @@ export function CounterForm({
                         {p.name}
                         {!p.active && <span className="ml-2 text-xs text-muted-foreground">(oculto en la web)</span>}
                       </span>
-                      <span className="text-muted-foreground">{left <= 0 ? "sin stock" : `stock ${left}`}</span>
+                      <span className="text-muted-foreground">
+                        {p.kind === "consumible" ? "consumible" : left <= 0 ? "sin stock" : `stock ${left}`}
+                      </span>
                       <span className="w-24 text-right font-medium">{formatPrice(p.price)}</span>
                     </button>
                   </li>
@@ -138,19 +172,24 @@ export function CounterForm({
         ) : (
           <ul className="divide-y rounded-lg border">
             {ticket.map((line) => {
-              const product = byId.get(line.productId)!;
+              const product = byKey.get(line.key)!;
               return (
-                <li key={line.productId} className="flex items-center gap-3 px-3 py-2 text-sm">
-                  <span className="flex-1">{product.name}</span>
+                <li key={line.key} className="flex items-center gap-3 px-3 py-2 text-sm">
+                  <span className="flex-1">
+                    {product.name}
+                    {product.kind === "consumible" && (
+                      <span className="ml-2 text-xs text-muted-foreground">(consumible, sin descuento)</span>
+                    )}
+                  </span>
                   <div className="flex items-center gap-1">
-                    <Button variant="outline" size="icon-sm" onClick={() => setQuantity(line.productId, line.quantity - 1)} aria-label="Restar">
+                    <Button variant="outline" size="icon-sm" onClick={() => setQuantity(line.key, line.quantity - 1)} aria-label="Restar">
                       −
                     </Button>
                     <span className="w-6 text-center">{line.quantity}</span>
                     <Button
                       variant="outline"
                       size="icon-sm"
-                      onClick={() => setQuantity(line.productId, line.quantity + 1)}
+                      onClick={() => setQuantity(line.key, line.quantity + 1)}
                       disabled={line.quantity >= product.stock}
                       aria-label="Sumar"
                     >
@@ -160,7 +199,7 @@ export function CounterForm({
                   <span className="w-24 text-right">{formatPrice(product.price * line.quantity)}</span>
                   <button
                     type="button"
-                    onClick={() => setQuantity(line.productId, 0)}
+                    onClick={() => setQuantity(line.key, 0)}
                     className="text-muted-foreground hover:text-destructive"
                     aria-label="Quitar"
                   >
@@ -211,7 +250,9 @@ export function CounterForm({
           </div>
           {totals.discountAmount > 0 && (
             <div className="flex justify-between text-green-700 dark:text-green-400">
-              <span>Descuento {totals.discountPercent}%</span>
+              <span>
+                Descuento {totals.discountPercent}%{consumableLines.length > 0 && " (productos)"}
+              </span>
               <span>− {formatPrice(totals.discountAmount)}</span>
             </div>
           )}
