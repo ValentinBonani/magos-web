@@ -4,6 +4,8 @@ import {
   BookOpen,
   CalendarDays,
   ChartColumn,
+  Coffee,
+  Dices,
   Menu,
   Package,
   Settings,
@@ -29,6 +31,13 @@ const GROUPS: { title: string; items: Item[] }[] = [
       { href: "/admin/pedidos", label: "Pedidos", icon: ShoppingBag },
       { href: "/admin/clientes", label: "Clientes", icon: Users },
       { href: "/admin/estadisticas", label: "Estadísticas", icon: ChartColumn },
+    ],
+  },
+  {
+    title: "Local",
+    items: [
+      { href: "/admin/mesas", label: "Mesas", icon: Dices },
+      { href: "/admin/consumibles", label: "Consumibles", icon: Coffee },
     ],
   },
   {

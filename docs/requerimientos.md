@@ -1,7 +1,7 @@
 # Requerimientos — Magos del Sur (tienda online)
 
 Documento vivo. Se va completando a medida que se definen los requerimientos.
-Última actualización: 2026-10-16
+Última actualización: 2026-12-12
 
 ## Resumen
 
@@ -288,6 +288,55 @@ el cliente paga). Medidas:
 - **Aviso "Web en construcción"**: franja arriba de todo en la tienda mientras la web no
   esté terminada. Se activa/desactiva desde Configuración en el panel.
 - **Redes:** solo Instagram (usuario a definir). Link en la cabecera o el pie.
+
+### Mesas de juego (definido 2026-12-12)
+El local tiene mesas donde la gente juega con la ludoteca. Desde el panel se abre cada
+mesa, se lleva lo que consume y los turnos de cada persona, y al liberarla se ve el
+total a cobrar.
+- **Mesas:** hoy son 4, pero se pueden agregar y renombrar desde el panel. Sin
+  capacidad máxima (es flexible).
+- **Turnos por persona.** Lista de **tipos de turno configurable** (nombre, duración y
+  precio). Arranca con: 2 horas $6.000 y 4 horas $10.000.
+- En una misma mesa puede haber **personas con tipos de turno distintos**. No existen
+  medios turnos.
+- **Se pueden sumar personas a una mesa ya abierta:** cada persona tiene su propia hora
+  de inicio, y su turno vence según esa hora.
+- **Sin reservas** por ahora: la mesa se abre cuando llega la gente.
+- **Cambiar el turno tiene que ser fácil** desde la mesa (si se pasan de tiempo o
+  cambian de idea, se le cambia el tipo de turno a la persona).
+- **Si se pasan del horario:** el panel marca la mesa como "pasada de tiempo" y se
+  decide a mano (por ejemplo, cambiando el tipo de turno). No hay recargo automático.
+- **Se puede abrir una mesa solo para consumir**, sin turno.
+- **Sin descuentos por medio de pago** en turnos ni consumibles.
+- **Sin promos** (combos, socios, precio para chicos) por ahora.
+- **Empezar la mesa:** cada mesa tiene un botón "Empezar" que registra la hora de
+  inicio, para saber cuánto tiempo estuvieron en total (además del turno de cada
+  persona).
+- **Nombre en la mesa** (por ejemplo "Juan +3"), para ubicarlos.
+- No se registra qué juego de la ludoteca usa cada mesa.
+- **Consumibles:** lista de productos aparte (bebidas, café, medialunas, etc.), que no
+  aparecen en la tienda online. Cada variante es un producto aparte (café chico, café
+  grande). Llevan **precio de venta y precio de costo** (para la ganancia en
+  estadísticas). **Sin stock** por ahora.
+- **Consumibles sin mesa:** también se pueden vender desde el mostrador.
+- **Productos de la tienda no van a la mesa:** si se llevan un juego, se vende aparte
+  desde el Mostrador.
+- **Cobro:** se cobra todo junto al liberar la mesa, pero se puede pagar con **varios
+  medios** (parte en efectivo y parte con transferencia).
+- **Pagos a cuenta:** con la mesa abierta se puede registrar un pago (monto y medio),
+  por ejemplo de alguien que se va antes. Se descuenta de lo que falta pagar. La mesa
+  se libera cuando lo pagado cubre el total. (Sin "dividir entre N".)
+- **Ventas y estadísticas:** lo cobrado en las mesas entra en el registro de ventas, en
+  el resumen del día y en estadísticas, como un canal aparte, **"Mesas"**.
+- **Historial de mesas cerradas** (día, duración, personas y turnos, consumos y total).
+- **Anular:** se puede sacar un ítem cargado por error, anular una mesa abierta por
+  error y anular una mesa ya cobrada (como las ventas del mostrador).
+- **Uso:** desde la compu del mostrador. Cuando a alguien se le termina el turno, la
+  tarjeta de la mesa **se pone roja**.
+- **Consumibles en el Mostrador: sin descuento** por medio de pago (el descuento se
+  aplica solo a los productos de la tienda de la venta).
+- **Ganancia en estadísticas:** los turnos cuentan como **ganancia completa** (no
+  tienen costo); los consumibles, precio menos costo.
 
 ### Funcionalidades a futuro (no para el lanzamiento)
 - Lector de código de barras en el mostrador (campo "código de barras" en el producto).

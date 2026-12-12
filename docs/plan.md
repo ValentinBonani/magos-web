@@ -202,6 +202,32 @@ Orden acordado: Excel → eventos → stock bajo → estadísticas → clientes 
   transferencia y "con transferencia" abajo. Checkout: transferencia primera y elegida por defecto; efectivo
   "al retirar por el local" con "No hacemos pago a contra entrega". ⬜ Prueba del dueño.
 
+### Etapa 8 — Mesas de juego · 🟡 en curso (requerimientos: "Mesas de juego")
+Datos propuestos (tablas nuevas, todas con RLS):
+- `play_tables` (mesas: nombre), `turn_types` (tipos de turno: nombre,
+  minutos, precio por persona), `consumables` (nombre, precio, costo opcional).
+- `table_sessions` (cada vez que se usa una mesa: mesa, nombre, inicio, cierre,
+  estado abierta/cerrada/anulada, total), `session_players` (persona: tipo de turno,
+  con nombre, minutos y precio copiados, e inicio propio), `session_items` (consumos:
+  nombre, precio y costo copiados, cantidad), `session_payments` (pagos: medio, monto,
+  fecha; pagos a cuenta y pagos del cierre).
+
+Pasos:
+- 🟡 8a. Configuración (migración `0015_mesas`, aplicada, con las 4 mesas y los turnos
+  de 2 hs $6.000 y 4 hs $10.000): `/admin/mesas/configuracion` (mesas: agregar,
+  renombrar, borrar; tipos de turno: nombre, minutos y precio por persona) y
+  `/admin/consumibles` (nombre, precio y costo opcional). Grupo "Local" en la barra
+  lateral (Mesas lleva a la configuración hasta que esté la grilla). ⬜ Prueba del dueño.
+- ⬜ 8b. Pantalla Mesas (`/admin/mesas`): grilla de tarjetas (libre / ocupada / roja si
+  a alguien se le terminó el turno), con tiempo transcurrido y total parcial. Empezar
+  mesa (nombre + personas con su turno), sumar persona, cambiar turno, sumar/sacar
+  consumos, pagos a cuenta, liberar (pagos con varios medios hasta cubrir el total),
+  anular mesa abierta.
+- ⬜ 8c. Historial de mesas cerradas, con detalle y anulación.
+- ⬜ 8d. Integración: canal "Mesas" en el resumen del día y en estadísticas;
+  consumibles vendibles desde el Mostrador.
+- ⬜ Prueba del dueño.
+
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).
 - Eventos (próximos arriba, pasados abajo).

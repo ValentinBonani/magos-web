@@ -329,3 +329,51 @@ export type Order = typeof orders.$inferSelect;
 export type OrderItem = typeof orderItems.$inferSelect;
 export type BlockedContact = typeof blockedContacts.$inferSelect;
 export type Event = typeof events.$inferSelect;
+
+// ---------- Mesas de juego del local ----------
+
+// Mesas donde la gente se sienta a jugar con la ludoteca. Sin capacidad máxima.
+export const playTables = pgTable(
+  "play_tables",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("play_tables_name_idx").on(sql`lower(${t.name})`)],
+).enableRLS();
+
+// Tipos de turno (por persona): "2 horas" $6.000, "4 horas" $10.000...
+export const turnTypes = pgTable(
+  "turn_types",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    minutes: integer("minutes").notNull(),
+    price: integer("price").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("turn_types_name_idx").on(sql`lower(${t.name})`),
+    check("turn_types_minutes_range", sql`${t.minutes} between 1 and 1440`),
+    check("turn_types_price_range", sql`${t.price} between 0 and 10000000`),
+  ],
+).enableRLS();
+
+// Consumibles (bebidas, café, medialunas...): se venden en las mesas y en el mostrador,
+// no aparecen en la tienda online. Sin stock. El costo (opcional) es para la ganancia.
+export const consumables = pgTable(
+  "consumables",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    price: integer("price").notNull(),
+    cost: integer("cost"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("consumables_name_idx").on(sql`lower(${t.name})`),
+    check("consumables_price_range", sql`${t.price} between 1 and 10000000`),
+    check("consumables_cost_range", sql`${t.cost} is null or ${t.cost} between 1 and 10000000`),
+  ],
+).enableRLS();
