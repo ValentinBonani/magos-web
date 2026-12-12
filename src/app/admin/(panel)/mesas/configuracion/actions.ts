@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { playTables, turnTypes } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
+import { getOpenSessionId } from "@/lib/table-sessions";
 
 export type FormState = { error?: string; ok?: boolean };
 
@@ -59,8 +60,10 @@ export async function updateTable(id: string, _prev: FormState, formData: FormDa
   return { ok: true };
 }
 
+// Las mesas ya usadas conservan su nombre en el historial.
 export async function deleteTable(id: string): Promise<FormState> {
   await requireAdmin();
+  if (await getOpenSessionId(id)) return { error: "La mesa está ocupada: liberala antes de borrarla." };
   await db.delete(playTables).where(eq(playTables.id, id));
   revalidate();
   return { ok: true };

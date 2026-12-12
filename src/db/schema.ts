@@ -377,3 +377,89 @@ export const consumables = pgTable(
     check("consumables_cost_range", sql`${t.cost} is null or ${t.cost} between 1 and 10000000`),
   ],
 ).enableRLS();
+
+// Cada vez que se usa una mesa: se abre con "Empezar" y se cierra al liberarla (cobrada)
+// o se anula. Una mesa tiene a lo sumo una sesión abierta.
+export const TABLE_SESSION_STATUSES = ["abierta", "cerrada", "anulada"] as const;
+export type TableSessionStatus = (typeof TABLE_SESSION_STATUSES)[number];
+export const tableSessionStatusEnum = pgEnum("table_session_status", TABLE_SESSION_STATUSES);
+
+export const tableSessions = pgTable(
+  "table_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Si la mesa se borra, la sesión conserva el nombre.
+    tableId: uuid("table_id").references(() => playTables.id, { onDelete: "set null" }),
+    tableName: text("table_name").notNull(),
+    // Para ubicar al grupo ("Juan +3"). Puede quedar vacío.
+    name: text("name").notNull().default(""),
+    status: tableSessionStatusEnum("status").notNull().default("abierta"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    // Total cobrado (turnos + consumos), fijado al liberar la mesa.
+    total: integer("total"),
+    voidReason: text("void_reason"),
+  },
+  (t) => [
+    uniqueIndex("table_sessions_one_open_idx").on(t.tableId).where(sql`${t.status} = 'abierta'`),
+    index("table_sessions_closed_at_idx").on(t.closedAt),
+  ],
+).enableRLS();
+
+// Personas de la mesa, cada una con su turno (nombre, minutos y precio copiados del
+// tipo de turno) y su hora de inicio.
+export const sessionPlayers = pgTable(
+  "session_players",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => tableSessions.id, { onDelete: "cascade" }),
+    turnTypeId: uuid("turn_type_id").references(() => turnTypes.id, { onDelete: "set null" }),
+    turnName: text("turn_name").notNull(),
+    minutes: integer("minutes").notNull(),
+    price: integer("price").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("session_players_session_idx").on(t.sessionId)],
+).enableRLS();
+
+// Consumos de la mesa (nombre, precio y costo copiados del consumible).
+export const sessionItems = pgTable(
+  "session_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => tableSessions.id, { onDelete: "cascade" }),
+    consumableId: uuid("consumable_id").references(() => consumables.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    unitPrice: integer("unit_price").notNull(),
+    unitCost: integer("unit_cost"),
+    quantity: integer("quantity").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("session_items_session_idx").on(t.sessionId),
+    check("session_items_quantity_positive", sql`${t.quantity} > 0`),
+  ],
+).enableRLS();
+
+// Pagos de la mesa: a cuenta (alguien que se va antes) o al liberarla. Puede haber
+// varios, con medios distintos (efectivo, transferencia, tarjeta).
+export const sessionPayments = pgTable(
+  "session_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => tableSessions.id, { onDelete: "cascade" }),
+    method: paymentMethodEnum("method").notNull(),
+    amount: integer("amount").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("session_payments_session_idx").on(t.sessionId),
+    check("session_payments_amount_positive", sql`${t.amount} > 0`),
+  ],
+).enableRLS();

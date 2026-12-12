@@ -218,11 +218,17 @@ Pasos:
   renombrar, borrar; tipos de turno: nombre, minutos y precio por persona) y
   `/admin/consumibles` (nombre, precio y costo opcional). Grupo "Local" en la barra
   lateral (Mesas lleva a la configuración hasta que esté la grilla). ⬜ Prueba del dueño.
-- ⬜ 8b. Pantalla Mesas (`/admin/mesas`): grilla de tarjetas (libre / ocupada / roja si
-  a alguien se le terminó el turno), con tiempo transcurrido y total parcial. Empezar
-  mesa (nombre + personas con su turno), sumar persona, cambiar turno, sumar/sacar
-  consumos, pagos a cuenta, liberar (pagos con varios medios hasta cubrir el total),
-  anular mesa abierta.
+- 🟡 8b. Pantalla Mesas (migración , aplicada; lógica en
+  ). : una tarjeta por mesa (libre / ocupada /
+  roja con "Tiempo cumplido" si a alguien se le terminó el turno), con inicio, tiempo
+  transcurrido, próximo fin de turno y total; se actualiza sola. :
+  Empezar (nombre opcional y cantidad de personas por turno; sin personas = solo
+  consumir); sumar persona (su turno arranca en ese momento), cambiar el turno de cada
+  persona (conserva su hora de inicio), sacar persona; consumos con botones (mismo
+  consumible = misma línea) y cantidades; pagos (vacío = todo lo que falta; pago a
+  cuenta = un monto parcial; no se puede pagar de más); Liberar mesa solo con todo
+  pagado; Anular mesa con motivo. No se puede borrar una mesa ocupada. Prueba automática
+  (21 casos) OK. ⬜ Prueba del dueño.
 - ⬜ 8c. Historial de mesas cerradas, con detalle y anulación.
 - ⬜ 8d. Integración: canal "Mesas" en el resumen del día y en estadísticas;
   consumibles vendibles desde el Mostrador.
