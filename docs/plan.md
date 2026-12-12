@@ -246,7 +246,7 @@ Pasos:
     promedio, y tercera serie en el gráfico (aqua #00b894, validada para daltonismo).
     "Más vendidos" sigue siendo solo de productos.
   - Prueba automática (12 casos: mesas, consumibles en mostrador, estadísticas) OK.
-- ⬜ Prueba del dueño de toda la etapa (todavía sin subir a GitHub).
+- ✅ Prueba del dueño en local (2026-12-12): OK. Subido a GitHub (deploy a producción).
 
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).
