@@ -252,14 +252,14 @@ Pasos:
 - Migración `0018_numero_factura` (aplicada): `orders.invoice_number` (texto, opcional).
   Editable en el detalle del pedido (campo directo si está vacío; "Editar" si ya
   tiene). Columna "Factura" y búsqueda en Pedidos; "Sin factura" / "Factura N" en
-  Ventas de hoy del Mostrador. ⬜ Prueba del dueño.
+  Ventas de hoy del Mostrador. ✅ Probado por el dueño (2026-12-16).
 
 ### Precio final editable en el mostrador · 🟡 (2026-12-16)
 - Migración `0019_ajuste_precio` (aplicada): `orders.adjustment` (total = subtotal −
   descuento + envío + ajuste). En el mostrador, con el medio de pago elegido, "A cobrar"
   es un campo (se descarta si cambia el ticket o el medio de pago; "Volver al precio
   calculado"). El detalle del pedido muestra el ajuste; la ganancia de estadísticas lo
-  suma. Prueba automática (5 casos) OK. (Arreglado: el precio final editado se leía como $0; con el campo vacío no se puede registrar.) ⬜ Prueba del dueño.
+  suma. Prueba automática (5 casos) OK. (Arreglado: el precio final editado se leía como $0; con el campo vacío no se puede registrar.) ✅ Probado por el dueño (2026-12-16).
 
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).
