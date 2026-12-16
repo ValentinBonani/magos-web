@@ -270,6 +270,22 @@ Pasos:
   quitar y Guardar. Home: "Ingresos destacados" con `featuredProductsForHome` (elegidos
   visibles en orden + últimos cargados para completar). ✅ Probado por el dueño (2026-12-16).
 
+### Caja: apertura y cierre · 🟡 en curso (2026-12-16; requerimientos: "Caja")
+- ✅ Migraciones `0021_caja` y `0022_caja_correccion_cobro` (aplicadas): tablas
+  `cash_shifts` (turnos) y `cash_movements` (ingresos/retiros); `orders.paid_at`
+  (cuándo se cobró: al registrar en el mostrador, al confirmar la transferencia, al
+  pagar en Mercado Pago o al entregar un pedido en efectivo), rellenado en los pedidos
+  existentes. Lógica en `src/lib/cash.ts`.
+- ✅ `/admin/caja` (Ventas → Caja): abrir (propone lo contado en el último cierre),
+  ingresos/retiros con motivo (borrables con el turno abierto), "debería haber" con el
+  desglose, cobros del turno, referencia de transferencias/tarjeta, cerrar con lo
+  contado (muestra la diferencia antes de confirmar). Aviso "Caja cerrada" en Mostrador
+  y Mesas.
+- ✅ Historial por día (`/admin/caja/historial`): totales del día por medio de pago,
+  turnos con esperado/contado/diferencia y "fuera de turno". Detalle de cada turno
+  (`/admin/caja/[id]`).
+- Prueba automática (9 casos) OK. ⬜ Prueba del dueño.
+
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).
 - Eventos (próximos arriba, pasados abajo).

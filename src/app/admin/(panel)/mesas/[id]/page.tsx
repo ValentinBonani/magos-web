@@ -7,6 +7,7 @@ import { consumables, playTables, turnTypes } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
 import { compareNames, requestTime } from "@/lib/play-tables";
 import { getOpenSessionId, getSessionDetail } from "@/lib/table-sessions";
+import { CashClosedBanner } from "../../caja/closed-banner";
 import { AutoRefresh } from "../clock";
 import { SessionView } from "./session-view";
 import { StartForm } from "./start-form";
@@ -42,6 +43,7 @@ export default async function TablePage({ params }: PageProps<"/admin/mesas/[id]
       {detail ? (
         <>
           <AutoRefresh seconds={60} />
+          <CashClosedBanner />
           <SessionView
             serverNow={requestTime()}
             session={{

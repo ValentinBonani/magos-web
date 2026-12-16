@@ -303,6 +303,23 @@ el cliente paga). Medidas:
   esté terminada. Se activa/desactiva desde Configuración en el panel.
 - **Redes:** solo Instagram (usuario a definir). Link en la cabecera o el pie.
 
+### Caja: apertura y cierre (definido 2026-12-16)
+- **Turnos de caja:** se abre la caja con el efectivo inicial (contado) y se cierra
+  cargando lo contado. Puede haber varios turnos por día (el local cierra al mediodía
+  y vuelve a abrir a la tarde). Al abrir se propone lo contado en el último cierre.
+- **Debería haber** = apertura + efectivo del Mostrador + efectivo de las mesas (pagos
+  registrados en el turno) + pedidos web en efectivo cobrados al retirar (al marcarlos
+  entregados) + ingresos − retiros. Al cerrar queda registrado: esperado, contado y
+  diferencia (con nota opcional). Sin avisos extra.
+- **Movimientos a mano:** ingresos y retiros de efectivo con monto y motivo (pago a
+  proveedor, plata al banco, cambio...). Se pueden borrar mientras el turno está abierto.
+- **Referencia:** en cada turno se ven también las transferencias y tarjetas cobradas en
+  el local (Mostrador y mesas), aparte del efectivo.
+- **Con la caja cerrada se puede vender** (Mostrador y mesas), con un aviso visible de
+  "Caja cerrada". Esas ventas figuran en el resumen del día como "fuera de turno".
+- **Historial:** turnos por día con apertura, cierre, esperado, contado y diferencia,
+  más el resumen del día.
+
 ### Mesas de juego (definido 2026-12-12)
 El local tiene mesas donde la gente juega con la ludoteca. Desde el panel se abre cada
 mesa, se lleva lo que consume y los turnos de cada persona, y al liberarla se ve el

@@ -4,6 +4,7 @@ import { playTables } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
 import { compareNames, requestTime } from "@/lib/play-tables";
 import { getOpenSessions } from "@/lib/table-sessions";
+import { CashClosedBanner } from "../caja/closed-banner";
 import { AutoRefresh } from "./clock";
 import { TablesGrid } from "./tables-grid";
 
@@ -33,6 +34,7 @@ export default async function TablesPage() {
   return (
     <div className="space-y-6">
       <AutoRefresh seconds={60} />
+      <CashClosedBanner />
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <h1 className="text-2xl font-semibold">Mesas</h1>
         <Link href="/admin/mesas/historial" className="text-sm text-primary hover:underline">

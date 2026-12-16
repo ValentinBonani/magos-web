@@ -8,6 +8,7 @@ import { COUNTER_PAYMENT_LABELS, formatDateTime } from "@/lib/order-rules";
 import { compareNames } from "@/lib/play-tables";
 import { getSettings } from "@/lib/settings";
 import { StatusBadge } from "../pedidos/status-badge";
+import { CashClosedBanner } from "../caja/closed-banner";
 import { CounterForm } from "./counter-form";
 
 // Comienzo del día de hoy en horario de Argentina.
@@ -57,6 +58,7 @@ export default async function CounterPage() {
   return (
     <div className="space-y-8">
       <h1 className="text-2xl font-semibold">Mostrador</h1>
+      <CashClosedBanner />
 
       <CounterForm
         products={catalog}

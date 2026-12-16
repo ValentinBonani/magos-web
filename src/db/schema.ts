@@ -215,6 +215,10 @@ export const orders = pgTable(
     receiptPath: text("receipt_path"),
     receiptUploadedAt: timestamp("receipt_uploaded_at", { withTimezone: true }),
     cancelReason: text("cancel_reason"),
+    // Cuándo se cobró: al registrar la venta del mostrador, al confirmar la
+    // transferencia, al pagar en Mercado Pago o al entregar un pedido en efectivo (la
+    // plata entra a la caja). Vacío en pedidos anteriores a este campo.
+    paidAt: timestamp("paid_at", { withTimezone: true }),
     // Número de la factura (se carga a mano desde el detalle, después de la venta).
     invoiceNumber: text("invoice_number"),
     customerIp: text("customer_ip"),
@@ -489,4 +493,55 @@ export const featuredProducts = pgTable(
     position: integer("position").notNull(),
   },
   (t) => [uniqueIndex("featured_products_position_idx").on(t.position)],
+).enableRLS();
+
+// ---------- Caja (turnos de apertura y cierre) ----------
+
+// Cada turno de caja: se abre con el efectivo inicial y se cierra con lo contado. Puede
+// haber varios por día; a lo sumo uno abierto.
+export const CASH_SHIFT_STATUSES = ["abierta", "cerrada"] as const;
+export const cashShiftStatusEnum = pgEnum("cash_shift_status", CASH_SHIFT_STATUSES);
+
+export const cashShifts = pgTable(
+  "cash_shifts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    status: cashShiftStatusEnum("status").notNull().default("abierta"),
+    openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
+    openingAmount: integer("opening_amount").notNull(),
+    openingNote: text("opening_note").notNull().default(""),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    // Al cerrar: lo que debería haber (calculado en ese momento), lo contado y la nota.
+    expectedAmount: integer("expected_amount"),
+    countedAmount: integer("counted_amount"),
+    closingNote: text("closing_note").notNull().default(""),
+  },
+  (t) => [
+    uniqueIndex("cash_shifts_one_open_idx").on(t.status).where(sql`${t.status} = 'abierta'`),
+    index("cash_shifts_opened_at_idx").on(t.openedAt),
+    check("cash_shifts_amounts", sql`${t.openingAmount} >= 0 and (${t.countedAmount} is null or ${t.countedAmount} >= 0)`),
+  ],
+).enableRLS();
+
+// Ingresos y retiros de efectivo cargados a mano (pago a proveedor, plata al banco...).
+export const CASH_MOVEMENT_KINDS = ["ingreso", "retiro"] as const;
+export type CashMovementKind = (typeof CASH_MOVEMENT_KINDS)[number];
+export const cashMovementKindEnum = pgEnum("cash_movement_kind", CASH_MOVEMENT_KINDS);
+
+export const cashMovements = pgTable(
+  "cash_movements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    shiftId: uuid("shift_id")
+      .notNull()
+      .references(() => cashShifts.id, { onDelete: "cascade" }),
+    kind: cashMovementKindEnum("kind").notNull(),
+    amount: integer("amount").notNull(),
+    reason: text("reason").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("cash_movements_shift_idx").on(t.shiftId),
+    check("cash_movements_amount_positive", sql`${t.amount} > 0`),
+  ],
 ).enableRLS();

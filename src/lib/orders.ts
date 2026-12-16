@@ -314,7 +314,7 @@ export async function markPaid(id: string) {
   const order = await db.transaction(async (tx) => {
     const current = await lockOrder(tx, id);
     if (!current || !["pendiente_pago", "comprobante_recibido"].includes(current.status)) return null;
-    return update(tx, id, { status: "pagado", expiresAt: null });
+    return update(tx, id, { status: "pagado", expiresAt: null, paidAt: new Date() });
   });
   if (order) await sendPaymentConfirmedEmail(order);
   return order;
@@ -334,7 +334,8 @@ export async function markDelivered(id: string) {
   return db.transaction(async (tx) => {
     const current = await lockOrder(tx, id);
     if (!current || !["pagado", "confirmado", "listo_para_retirar"].includes(current.status)) return null;
-    return update(tx, id, { status: "entregado", stockReserved: false });
+    // En efectivo se cobra al entregar (la plata entra a la caja en ese momento).
+    return update(tx, id, { status: "entregado", stockReserved: false, paidAt: current.paidAt ?? new Date() });
   });
 }
 
@@ -413,6 +414,7 @@ export async function createCounterSale(input: {
         token: randomBytes(24).toString("base64url"),
         channel: "mostrador",
         status: "entregado",
+        paidAt: new Date(),
         paymentMethod: input.paymentMethod,
         deliveryMethod: "retiro",
         customerName: input.customerName || "Mostrador",
@@ -547,7 +549,7 @@ export async function processMercadoPagoPayment(paymentId: string) {
         return { order: await update(tx, orderId, info), outcome: "noop" as Outcome };
       }
       if (current.status === "pendiente_mp") {
-        const order = await update(tx, orderId, { ...info, status: "pagado", expiresAt: null });
+        const order = await update(tx, orderId, { ...info, status: "pagado", expiresAt: null, paidAt: new Date() });
         return { order, outcome: "paid" as Outcome };
       }
       // Pagó después de que venciera la reserva: si todavía hay stock, se reserva de
@@ -563,6 +565,7 @@ export async function processMercadoPagoPayment(paymentId: string) {
             stockReserved: true,
             cancelReason: null,
             expiresAt: null,
+            paidAt: new Date(),
           });
           return { order, outcome: "late_paid" as Outcome };
         } catch (error) {

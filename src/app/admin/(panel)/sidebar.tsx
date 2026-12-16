@@ -14,6 +14,7 @@ import {
   Store,
   Tags,
   Users,
+  Wallet,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -29,6 +30,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     title: "Ventas",
     items: [
       { href: "/admin/mostrador", label: "Mostrador", icon: Store },
+      { href: "/admin/caja", label: "Caja", icon: Wallet },
       { href: "/admin/pedidos", label: "Pedidos", icon: ShoppingBag },
       { href: "/admin/clientes", label: "Clientes", icon: Users },
       { href: "/admin/estadisticas", label: "Estadísticas", icon: ChartColumn },
