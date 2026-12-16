@@ -259,7 +259,7 @@ Pasos:
   descuento + envío + ajuste). En el mostrador, con el medio de pago elegido, "A cobrar"
   es un campo (se descarta si cambia el ticket o el medio de pago; "Volver al precio
   calculado"). El detalle del pedido muestra el ajuste; la ganancia de estadísticas lo
-  suma. Prueba automática (5 casos) OK. ⬜ Prueba del dueño.
+  suma. Prueba automática (5 casos) OK. (Arreglado: el precio final editado se leía como $0; con el campo vacío no se puede registrar.) ⬜ Prueba del dueño.
 
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).

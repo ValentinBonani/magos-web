@@ -100,12 +100,14 @@ export function CounterForm({
     discountAmount: productTotals.discountAmount,
     total: productTotals.total + extras,
   };
-  const finalTotal = finalInput === null ? null : Number(finalInput.replace(/[^d]/g, "") || 0);
+  const finalTotal = finalInput === null ? null : Number(finalInput.replace(/\D/g, "") || 0);
   const adjustment = finalTotal === null ? 0 : finalTotal - totals.total;
   const toCharge = finalTotal ?? totals.total;
+  // Campo de precio final vacío: no se puede registrar (sería una venta en $0).
+  const finalMissing = finalInput !== null && finalInput.replace(/\D/g, "") === "";
 
   function submit() {
-    if (!method || ticket.length === 0) return;
+    if (!method || ticket.length === 0 || finalMissing) return;
     startTransition(async () => {
       const r = await registerSale({
         lines: productLines.map((l) => ({ productId: byKey.get(l.key)!.id, quantity: l.quantity })),
@@ -308,8 +310,8 @@ export function CounterForm({
           )}
         </div>
 
-        <Button size="lg" className="w-full" disabled={pending || !method || ticket.length === 0} onClick={submit}>
-          {pending ? "Registrando…" : !method && ticket.length > 0 ? "Elegí el medio de pago" : `Registrar venta · ${formatPrice(toCharge)}`}
+        <Button size="lg" className="w-full" disabled={pending || !method || ticket.length === 0 || finalMissing} onClick={submit}>
+          {pending ? "Registrando…" : !method && ticket.length > 0 ? "Elegí el medio de pago" : finalMissing ? "Poné el precio final" : `Registrar venta · ${formatPrice(toCharge)}`}
         </Button>
 
         {result.error && <p className="text-sm text-destructive">{result.error}</p>}
