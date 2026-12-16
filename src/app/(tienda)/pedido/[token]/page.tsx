@@ -41,8 +41,12 @@ function BankDetails({ order }: { order: Order }) {
       <dd className="font-semibold select-all">{SITE.bank.alias}</dd>
       <dt className="text-muted-foreground">Titular</dt>
       <dd>{SITE.bank.holder}</dd>
-      <dt className="text-muted-foreground">Banco</dt>
-      <dd>{SITE.bank.bank}</dd>
+      {SITE.bank.bank && (
+        <>
+          <dt className="text-muted-foreground">Banco</dt>
+          <dd>{SITE.bank.bank}</dd>
+        </>
+      )}
     </dl>
   );
 }

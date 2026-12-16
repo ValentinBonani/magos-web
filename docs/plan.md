@@ -104,12 +104,14 @@ en Vercel para probar. Se marca el estado de cada etapa a medida que avanza.
 
 ### Etapa 6 — Marca y lanzamiento · ⬜ pendiente
 - Aplicar logo y colores; páginas Nosotros y Contacto.
-- Carga del catálogo real.
+- ✅ Carga del catálogo real con las categorías definitivas (dueño, 2026-12).
 - ✅ Dominio propio `magosdelsur.com.ar` (2026-10-21): comprado en nic.ar y delegado a
   Vercel DNS. Resend verificado; emails desde `contacto@magosdelsur.com.ar` (casilla en
   Google Workspace, también recibe los avisos de pedidos).
-- Revisión final. Antes de abrir: borrar pedidos y ventas de prueba y reiniciar la
-  numeración en #1001. (Mercado Pago ya está en la cuenta definitiva, ver Etapa 4.)
+- ✅ Pedidos y ventas de prueba borrados; ya hay pedidos reales (dueño, 2026-12).
+- ✅ Datos bancarios reales (2026-12-16): alias `magosdelsur`, titular Sofia Bonani;
+  falta el nombre del banco (no se muestra mientras esté vacío).
+- Revisión final. (Mercado Pago ya está en la cuenta definitiva, ver Etapa 4.)
 
 ### Etapa 7 — Funcionalidades del tintero · 🟡 en curso (adelantadas antes del lanzamiento)
 Orden acordado: Excel → eventos → stock bajo → estadísticas → clientes → envíos.

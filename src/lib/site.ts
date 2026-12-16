@@ -1,4 +1,4 @@
-// Datos del local. PROVISORIOS: reemplazar por los reales cuando el dueño los pase.
+// Datos del local.
 export const SITE = {
   name: "Magos del Sur",
   tagline: "Juegos de mesa, rol y TCG en Quilmes",
@@ -15,10 +15,11 @@ export const SITE = {
     "Viernes y sábados: 10 a 13 - 15 a 21hs",
     "Domingos: apertura sujeta a eventos",
   ],
+  // Cuenta para transferencias (datos reales, 2026-12-16). Banco vacío = no se muestra.
   bank: {
-    alias: "valentin.bonani",
-    holder: "Valentin Bonani",
-    bank: "Banco Galicia",
+    alias: "magosdelsur",
+    holder: "Sofia Bonani",
+    bank: "",
   },
   // Casilla del local (Google Workspace): remitente de los emails, a donde llegan las
   // respuestas de los clientes y los avisos de pedidos nuevos y comprobantes.

@@ -258,8 +258,9 @@ el cliente paga). Medidas:
   - Email de recordatorio **a la hora** si todavía no subió el comprobante (la reserva
     dura 2 hs). Los pedidos en efectivo no llevan recordatorio.
   - Alternativa: botón de WhatsApp en la página del pedido.
-- **Datos bancarios (PROVISORIOS):** alias `valentin.bonani`, titular Valentin Bonani,
-  Banco Galicia. Están en `src/lib/site.ts`.
+- **Datos bancarios (reales, 2026-12-16):** alias `magosdelsur`, titular Sofia
+  Bonani. Falta el nombre del banco (mientras esté vacío no se muestra). Están en
+  `src/lib/site.ts`.
 - **Sin cuotas sin interés** en el lanzamiento.
 - **Mercado Pago (Etapa 4):** Checkout Pro, sin descuento. Reserva de stock de 30 min
   mientras el cliente paga (el link de pago vence a la vez). Solo medios que acreditan al
@@ -367,7 +368,6 @@ total a cobrar.
 ## Preguntas pendientes
 
 **Catálogo y páginas**
-6d. Lista definitiva de categorías (se puede ajustar después desde el panel).
 6e. Contenido de Nosotros (texto ya definido; faltan fotos del local) y Contacto (dirección, horarios,
     mapa, teléfono/WhatsApp, ¿formulario de contacto?).
 
@@ -391,7 +391,6 @@ total a cobrar.
 
 ## Material que tiene que pasar el dueño
 - Logo y colores de la marca.
-- Lista de categorías de juegos de mesa (6d).
 - Textos/fotos para Nosotros; dirección, horarios y teléfono/WhatsApp para Contacto
   y retiro (6e).
 - Datos reales (hoy hay provisorios en `src/lib/site.ts`): WhatsApp, Instagram,

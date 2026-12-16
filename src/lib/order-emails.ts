@@ -57,8 +57,8 @@ function bankBox(order: Order) {
   return `<div style="background:#f4f2f6;border-radius:8px;padding:12px 16px;margin:12px 0;font-size:14px;line-height:1.6">
 <b>Transferí ${formatPrice(order.total)} a:</b><br>
 Alias: <b>${escapeHtml(SITE.bank.alias)}</b><br>
-Titular: ${escapeHtml(SITE.bank.holder)}<br>
-Banco: ${escapeHtml(SITE.bank.bank)}
+Titular: ${escapeHtml(SITE.bank.holder)}${SITE.bank.bank ? `<br>
+Banco: ${escapeHtml(SITE.bank.bank)}` : ""}
 </div>`;
 }
 
