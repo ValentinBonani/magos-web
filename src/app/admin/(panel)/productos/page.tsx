@@ -236,7 +236,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
             </TableHeader>
             <TableBody>
               {rows.map((p) => (
-                <TableRow key={p.id}>
+                <TableRow key={p.id} className="relative cursor-pointer hover:bg-muted">
                   <TableCell>
                     <div className="relative size-12 overflow-hidden rounded border bg-muted">
                       {p.image && (
@@ -251,7 +251,8 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
                     </div>
                   </TableCell>
                   <TableCell className="font-medium">
-                    <Link href={`/admin/productos/${p.id}`} className="hover:underline">
+                    {/* El ::after estira el link a toda la fila: se puede clickear en cualquier lado. */}
+                    <Link href={`/admin/productos/${p.id}`} className="after:absolute after:inset-0">
                       {p.name}
                     </Link>
                   </TableCell>

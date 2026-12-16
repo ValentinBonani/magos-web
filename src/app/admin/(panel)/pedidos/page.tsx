@@ -101,18 +101,15 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ped
             </TableHeader>
             <TableBody>
               {rows.map((o) => (
-                <TableRow key={o.id}>
+                <TableRow key={o.id} className="relative cursor-pointer hover:bg-muted">
                   <TableCell className="font-medium">
-                    <Link href={`/admin/pedidos/${o.id}`} className="hover:underline">
+                    {/* El ::after estira el link a toda la fila: se puede clickear en cualquier lado. */}
+                    <Link href={`/admin/pedidos/${o.id}`} className="after:absolute after:inset-0">
                       #{o.number}
                     </Link>
                   </TableCell>
                   <TableCell className="text-muted-foreground">{formatDateTime(o.createdAt)}</TableCell>
-                  <TableCell>
-                    <Link href={`/admin/pedidos/${o.id}`} className="hover:underline">
-                      {o.customerName}
-                    </Link>
-                  </TableCell>
+                  <TableCell>{o.customerName}</TableCell>
                   <TableCell className="text-muted-foreground">
                     {o.channel === "mostrador" ? `Mostrador · ${COUNTER_PAYMENT_LABELS[o.paymentMethod]}` : PAYMENT_LABELS[o.paymentMethod]}
                   </TableCell>
