@@ -45,8 +45,8 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ped
         filter.channel ? eq(orders.channel, filter.channel) : undefined,
         q
           ? Number.isInteger(qNumber) && qNumber > 0
-            ? sql`${orders.number} = ${qNumber}`
-            : sql`(extensions.unaccent(${orders.customerName}) ilike extensions.unaccent(${`%${q}%`}) or ${orders.customerEmail} ilike ${`%${q}%`})`
+            ? sql`(${orders.number} = ${qNumber} or ${orders.invoiceNumber} ilike ${`%${q}%`})`
+            : sql`(extensions.unaccent(${orders.customerName}) ilike extensions.unaccent(${`%${q}%`}) or ${orders.customerEmail} ilike ${`%${q}%`} or ${orders.invoiceNumber} ilike ${`%${q}%`})`
           : undefined,
       ),
     )
@@ -74,7 +74,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ped
           <input
             name="q"
             defaultValue={q}
-            placeholder="N° de pedido, nombre o email"
+            placeholder="N° de pedido o factura, nombre o email"
             className="h-8 w-60 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring"
           />
           <button type="submit" className={buttonVariants({ variant: "outline", size: "sm" })}>
@@ -94,6 +94,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ped
                 <TableHead>Fecha</TableHead>
                 <TableHead>Cliente</TableHead>
                 <TableHead>Pago</TableHead>
+                <TableHead>Factura</TableHead>
                 <TableHead className="text-right">Total</TableHead>
                 <TableHead>Estado</TableHead>
               </TableRow>
@@ -115,6 +116,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ped
                   <TableCell className="text-muted-foreground">
                     {o.channel === "mostrador" ? `Mostrador · ${COUNTER_PAYMENT_LABELS[o.paymentMethod]}` : PAYMENT_LABELS[o.paymentMethod]}
                   </TableCell>
+                  <TableCell className="text-muted-foreground">{o.invoiceNumber ?? "—"}</TableCell>
                   <TableCell className="text-right">{formatPrice(o.total)}</TableCell>
                   <TableCell>
                     <StatusBadge status={o.status} channel={o.channel} />

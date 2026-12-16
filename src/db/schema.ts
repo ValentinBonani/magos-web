@@ -212,6 +212,8 @@ export const orders = pgTable(
     receiptPath: text("receipt_path"),
     receiptUploadedAt: timestamp("receipt_uploaded_at", { withTimezone: true }),
     cancelReason: text("cancel_reason"),
+    // Número de la factura (se carga a mano desde el detalle, después de la venta).
+    invoiceNumber: text("invoice_number"),
     customerIp: text("customer_ip"),
     // Mercado Pago: link de pago (Checkout Pro) y último pago informado.
     mpInitPoint: text("mp_init_point"),

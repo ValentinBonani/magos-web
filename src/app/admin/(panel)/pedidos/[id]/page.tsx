@@ -11,6 +11,7 @@ import { COUNTER_PAYMENT_LABELS, formatDateTime, PAYMENT_LABELS } from "@/lib/or
 import { CANCELLABLE, getOrderItems } from "@/lib/orders";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { StatusBadge } from "../status-badge";
+import { InvoiceNumber } from "./invoice-number";
 import { OrderActions } from "./order-actions";
 
 // "11 4041-4118" -> "5491140414118" (formato wa.me para celulares argentinos).
@@ -153,6 +154,12 @@ export default async function OrderDetailPage({ params }: PageProps<"/admin/pedi
             <div>
               <dt className="text-muted-foreground">Fecha</dt>
               <dd>{formatDateTime(order.createdAt)}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">N° de factura</dt>
+              <dd>
+                <InvoiceNumber key={order.invoiceNumber ?? ""} id={order.id} value={order.invoiceNumber} />
+              </dd>
             </div>
             <div>
               <dt className="text-muted-foreground">Pago</dt>

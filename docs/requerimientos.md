@@ -207,6 +207,10 @@ el cliente paga). Medidas:
   están en la planilla **no se tocan** (para borrar u ocultar se usa el panel).
 - **Alerta de stock bajo (1 unidad o menos):** aviso en el panel (lista/filtro) + **email
   diario** a la mañana con lo que quedó con stock bajo o agotado.
+- **Número de factura (2026-12-16):** cada pedido o venta del mostrador tiene un campo
+  "N° de factura" opcional (texto libre), que se carga o corrige desde el detalle del
+  pedido, después de registrar la venta. Se ve en el listado de Pedidos (y se puede
+  buscar por él) y en "Ventas de hoy" del Mostrador ("Sin factura" si falta).
 - **Estadísticas:** ventas por período (hoy, semana, mes, rango; total, cantidad, ticket
   promedio; web/mostrador), más vendidos (unidades y plata) y gráfico de ventas por día.
   (Por medio de pago no hace falta en las estadísticas.)

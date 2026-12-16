@@ -74,3 +74,26 @@ export async function orderAction(
   revalidatePath("/", "layout");
   return result;
 }
+
+export type InvoiceState = { error?: string; ok?: boolean };
+
+// Número de factura: se carga o corrige desde el detalle. Vacío = sin factura.
+export async function saveInvoiceNumber(id: string, _prev: InvoiceState, formData: FormData): Promise<InvoiceState> {
+  await requireAdmin();
+  if (!z.uuid().safeParse(id).success) return { error: "Pedido inválido." };
+  const parsed = z
+    .string()
+    .trim()
+    .max(40, "El número de factura es muy largo.")
+    .safeParse(formData.get("invoiceNumber") ?? "");
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+
+  const updated = await db
+    .update(orders)
+    .set({ invoiceNumber: parsed.data || null })
+    .where(eq(orders.id, id))
+    .returning({ id: orders.id });
+  if (updated.length === 0) return { error: "El pedido ya no existe." };
+  revalidatePath("/admin", "layout");
+  return { ok: true };
+}

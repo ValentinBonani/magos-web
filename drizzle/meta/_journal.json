@@ -127,6 +127,13 @@
       "when": 1797115716008,
       "tag": "0017_consumibles_mostrador",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797429313781,
+      "tag": "0018_numero_factura",
+      "breakpoints": true
     }
   ]
 }

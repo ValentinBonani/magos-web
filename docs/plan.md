@@ -248,6 +248,12 @@ Pasos:
   - Prueba automática (12 casos: mesas, consumibles en mostrador, estadísticas) OK.
 - ✅ Prueba del dueño en local (2026-12-12): OK. Subido a GitHub (deploy a producción).
 
+### Número de factura en los pedidos · 🟡 (2026-12-16)
+- Migración `0018_numero_factura` (aplicada): `orders.invoice_number` (texto, opcional).
+  Editable en el detalle del pedido (campo directo si está vacío; "Editar" si ya
+  tiene). Columna "Factura" y búsqueda en Pedidos; "Sin factura" / "Factura N" en
+  Ventas de hoy del Mostrador. ⬜ Prueba del dueño.
+
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).
 - Eventos (próximos arriba, pasados abajo).

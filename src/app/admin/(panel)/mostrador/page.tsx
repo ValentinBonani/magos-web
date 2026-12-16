@@ -84,6 +84,11 @@ export default async function CounterPage() {
                   <span className="text-muted-foreground">{formatDateTime(o.createdAt)}</span>
                   <span>{COUNTER_PAYMENT_LABELS[o.paymentMethod]}</span>
                   {o.customerName !== "Mostrador" && <span className="text-muted-foreground">{o.customerName}</span>}
+                  {o.status === "entregado" && (
+                    <span className={o.invoiceNumber ? "text-muted-foreground" : "text-amber-700 dark:text-amber-400"}>
+                      {o.invoiceNumber ? `Factura ${o.invoiceNumber}` : "Sin factura"}
+                    </span>
+                  )}
                   <span className="ml-auto font-medium">{formatPrice(o.total)}</span>
                   <StatusBadge status={o.status} channel={o.channel} />
                 </Link>
