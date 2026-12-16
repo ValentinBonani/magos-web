@@ -197,11 +197,14 @@ export const orders = pgTable(
     customerName: text("customer_name").notNull(),
     customerEmail: text("customer_email").notNull(),
     customerPhone: text("customer_phone").notNull(),
-    // Montos en pesos. total = subtotal - discountAmount + shippingCost.
+    // Montos en pesos. total = subtotal - discountAmount + shippingCost + adjustment.
     subtotal: integer("subtotal").notNull(),
     discountPercent: integer("discount_percent").notNull().default(0),
     discountAmount: integer("discount_amount").notNull().default(0),
     shippingCost: integer("shipping_cost").notNull().default(0),
+    // Ajuste manual del precio final en el mostrador (redondeo, precio a un amigo):
+    // negativo = se cobró menos que lo calculado.
+    adjustment: integer("adjustment").notNull().default(0),
     total: integer("total").notNull(),
     // true mientras el pedido tiene descontado el stock de sus productos.
     stockReserved: boolean("stock_reserved").notNull().default(false),

@@ -46,6 +46,9 @@ export function CounterForm({
   const [query, setQuery] = useState("");
   const [ticket, setTicket] = useState<{ key: string; quantity: number }[]>([]);
   const [method, setMethod] = useState<CounterPaymentMethod | null>(null);
+  // Precio final editado a mano (null = el calculado). Se descarta al cambiar el ticket
+  // o el medio de pago, para no cobrar un monto viejo.
+  const [finalInput, setFinalInput] = useState<string | null>(null);
   const [customerName, setCustomerName] = useState("");
   const [result, setResult] = useState<SaleResult>({});
   const [pending, startTransition] = useTransition();
@@ -67,6 +70,7 @@ export function CounterForm({
   function add(item: Sellable) {
     if (inTicket(item.key) >= item.stock) return;
     setResult({});
+    setFinalInput(null);
     setTicket((current) =>
       current.some((l) => l.key === item.key)
         ? current.map((l) => (l.key === item.key ? { ...l, quantity: l.quantity + 1 } : l))
@@ -77,6 +81,7 @@ export function CounterForm({
   }
 
   function setQuantity(key: string, quantity: number) {
+    setFinalInput(null);
     setTicket((current) =>
       quantity <= 0 ? current.filter((l) => l.key !== key) : current.map((l) => (l.key === key ? { ...l, quantity } : l)),
     );
@@ -95,6 +100,9 @@ export function CounterForm({
     discountAmount: productTotals.discountAmount,
     total: productTotals.total + extras,
   };
+  const finalTotal = finalInput === null ? null : Number(finalInput.replace(/[^d]/g, "") || 0);
+  const adjustment = finalTotal === null ? 0 : finalTotal - totals.total;
+  const toCharge = finalTotal ?? totals.total;
 
   function submit() {
     if (!method || ticket.length === 0) return;
@@ -104,11 +112,13 @@ export function CounterForm({
         consumableLines: consumableLines.map((l) => ({ consumableId: byKey.get(l.key)!.id, quantity: l.quantity })),
         paymentMethod: method,
         customerName,
+        finalTotal,
       });
       setResult(r);
       if (r.sale) {
         setTicket([]);
         setMethod(null);
+        setFinalInput(null);
         setCustomerName("");
         searchRef.current?.focus();
       }
@@ -222,7 +232,10 @@ export function CounterForm({
                 <button
                   key={m}
                   type="button"
-                  onClick={() => setMethod(m)}
+                  onClick={() => {
+                    setMethod(m);
+                    setFinalInput(null);
+                  }}
                   className={cn(
                     "flex items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors",
                     method === m ? "border-primary bg-primary/10 font-medium" : "hover:bg-muted/50",
@@ -256,14 +269,47 @@ export function CounterForm({
               <span>− {formatPrice(totals.discountAmount)}</span>
             </div>
           )}
-          <div className="flex justify-between pt-1 text-lg font-semibold">
+          {adjustment !== 0 && (
+            <div className="flex justify-between text-muted-foreground">
+              <span>Calculado {formatPrice(totals.total)}</span>
+              <span>
+                {adjustment < 0 ? "−" : "+"} {formatPrice(Math.abs(adjustment))}
+              </span>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-2 pt-1 text-lg font-semibold">
             <span>A cobrar</span>
-            <span>{formatPrice(totals.total)}</span>
+            {method && ticket.length > 0 ? (
+              <div className="flex w-36 items-center gap-1">
+                <span>$</span>
+                <Input
+                  value={finalInput ?? String(totals.total)}
+                  onChange={(e) => setFinalInput(e.target.value)}
+                  onFocus={(e) => e.target.select()}
+                  inputMode="numeric"
+                  aria-label="Precio final (editable)"
+                  className="h-9 text-right text-lg font-semibold"
+                />
+              </div>
+            ) : (
+              <span>{formatPrice(totals.total)}</span>
+            )}
           </div>
+          {method && ticket.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {adjustment === 0 ? (
+                "Podés cambiar el precio final (redondeo, precio especial)."
+              ) : (
+                <button type="button" onClick={() => setFinalInput(null)} className="underline">
+                  Volver al precio calculado
+                </button>
+              )}
+            </p>
+          )}
         </div>
 
         <Button size="lg" className="w-full" disabled={pending || !method || ticket.length === 0} onClick={submit}>
-          {pending ? "Registrando…" : !method && ticket.length > 0 ? "Elegí el medio de pago" : "Registrar venta"}
+          {pending ? "Registrando…" : !method && ticket.length > 0 ? "Elegí el medio de pago" : `Registrar venta · ${formatPrice(toCharge)}`}
         </Button>
 
         {result.error && <p className="text-sm text-destructive">{result.error}</p>}

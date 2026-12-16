@@ -17,6 +17,8 @@ const schema = z
       .default([]),
     paymentMethod: z.enum(COUNTER_PAYMENT_METHODS, { error: "Elegí el medio de pago." }),
     customerName: z.string().trim().max(100),
+    // Precio final editado a mano; null = el calculado.
+    finalTotal: z.number().int().min(0, "El precio final no puede ser negativo.").nullable().default(null),
   })
   .refine((d) => d.lines.length + d.consumableLines.length > 0, "Agregá al menos un producto.");
 

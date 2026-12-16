@@ -222,7 +222,7 @@ export type ProfitTotals = { profit: number; uncovered: number };
 export type ProfitSummary = Record<StatsChannel | "all", ProfitTotals>;
 
 export async function profitSummary(from: string, to: string): Promise<ProfitSummary> {
-  const [rows, [turns], [consumed]] = await Promise.all([
+  const [rows, adjustments, [turns], [consumed]] = await Promise.all([
     db
       .select({
         channel: orders.channel,
@@ -231,6 +231,11 @@ export async function profitSummary(from: string, to: string): Promise<ProfitSum
       })
       .from(orderItems)
       .innerJoin(orders, sql`${orders.id} = ${orderItems.orderId}`)
+      .where(soldBetween(from, to))
+      .groupBy(orders.channel),
+    db
+      .select({ channel: orders.channel, amount: sql<number>`coalesce(sum(${orders.adjustment}), 0)::int` })
+      .from(orders)
       .where(soldBetween(from, to))
       .groupBy(orders.channel),
     db
@@ -247,7 +252,13 @@ export async function profitSummary(from: string, to: string): Promise<ProfitSum
       .innerJoin(tableSessions, eq(tableSessions.id, sessionItems.sessionId))
       .where(closedBetween(from, to)),
   ]);
-  const get = (c: Channel) => rows.find((r) => r.channel === c) ?? { profit: 0, uncovered: 0 };
+  const get = (c: Channel) => {
+    const r = rows.find((x) => x.channel === c) ?? { profit: 0, uncovered: 0 };
+    // El ajuste manual del precio final (redondeo, precio a un amigo) cambia lo cobrado
+    // sin cambiar el costo: va entero a la ganancia.
+    const adjustment = adjustments.find((x) => x.channel === c)?.amount ?? 0;
+    return { profit: r.profit + adjustment, uncovered: r.uncovered };
+  };
   const web = get("web");
   const mostrador = get("mostrador");
   const mesas = { profit: turns.amount + consumed.profit, uncovered: consumed.uncovered };

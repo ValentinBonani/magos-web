@@ -118,6 +118,14 @@ export default async function OrderDetailPage({ params }: PageProps<"/admin/pedi
                   <span>− {formatPrice(order.discountAmount)}</span>
                 </div>
               )}
+              {order.adjustment !== 0 && (
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Ajuste del precio final (cargado a mano)</span>
+                  <span>
+                    {order.adjustment < 0 ? "−" : "+"} {formatPrice(Math.abs(order.adjustment))}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between text-base font-semibold">
                 <span>Total</span>
                 <span>{formatPrice(order.total)}</span>

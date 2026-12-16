@@ -207,6 +207,11 @@ el cliente paga). Medidas:
   están en la planilla **no se tocan** (para borrar u ocultar se usa el panel).
 - **Alerta de stock bajo (1 unidad o menos):** aviso en el panel (lista/filtro) + **email
   diario** a la mañana con lo que quedó con stock bajo o agotado.
+- **Precio final editable en el mostrador (2026-12-16):** después de elegir el medio de
+  pago, el "A cobrar" se puede cambiar a mano (redondeo, precio a un amigo). La venta
+  guarda la diferencia con lo calculado como "ajuste" (se ve en el detalle). Cuenta en
+  ventas y en la ganancia de estadísticas; "Más vendidos" sigue con los precios por
+  producto. Tope: hasta el doble de lo calculado (para frenar un cero de más).
 - **Número de factura (2026-12-16):** cada pedido o venta del mostrador tiene un campo
   "N° de factura" opcional (texto libre), que se carga o corrige desde el detalle del
   pedido, después de registrar la venta. Se ve en el listado de Pedidos (y se puede

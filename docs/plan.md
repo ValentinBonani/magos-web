@@ -254,6 +254,13 @@ Pasos:
   tiene). Columna "Factura" y búsqueda en Pedidos; "Sin factura" / "Factura N" en
   Ventas de hoy del Mostrador. ⬜ Prueba del dueño.
 
+### Precio final editable en el mostrador · 🟡 (2026-12-16)
+- Migración `0019_ajuste_precio` (aplicada): `orders.adjustment` (total = subtotal −
+  descuento + envío + ajuste). En el mostrador, con el medio de pago elegido, "A cobrar"
+  es un campo (se descarta si cambia el ticket o el medio de pago; "Volver al precio
+  calculado"). El detalle del pedido muestra el ajuste; la ganancia de estadísticas lo
+  suma. Prueba automática (5 casos) OK. ⬜ Prueba del dueño.
+
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).
 - Eventos (próximos arriba, pasados abajo).

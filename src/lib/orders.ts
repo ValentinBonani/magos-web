@@ -348,6 +348,9 @@ export async function cancelByCustomer(token: string) {
 
 // ---------- Mostrador ----------
 
+// Tope del precio final cargado a mano (para frenar un cero de más).
+const MAX_FINAL_TOTAL_FACTOR = 2;
+
 // Consumibles (bebidas, café...): precio y costo desde la base, sin stock.
 async function priceConsumables(lines: { consumableId: string; quantity: number }[]) {
   const quantities = new Map<string, number>();
@@ -372,11 +375,14 @@ async function priceConsumables(lines: { consumableId: string; quantity: number 
 
 // Venta en el local: descuenta el stock y queda registrada como entregada. Los
 // consumibles no llevan descuento por medio de pago: el % se aplica solo a los productos.
+// `finalTotal`: precio final cargado a mano (redondeo, precio a un amigo); la diferencia
+// con lo calculado queda como ajuste.
 export async function createCounterSale(input: {
   lines: CartLine[];
   consumableLines?: { consumableId: string; quantity: number }[];
   paymentMethod: CounterPaymentMethod;
   customerName: string | null;
+  finalTotal?: number | null;
 }) {
   const quantities = mergeLines(input.lines);
   const extras = await priceConsumables(input.consumableLines ?? []);
@@ -387,10 +393,16 @@ export async function createCounterSale(input: {
   const extrasSubtotal = extras.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
   const discountPercent = items.length > 0 ? discountFor(input.paymentMethod, await getSettings()) : 0;
   const productTotals = computeTotals(productsSubtotal, discountPercent);
+  const computed = productTotals.total + extrasSubtotal;
+  const finalTotal = input.finalTotal ?? computed;
+  if (finalTotal < 0 || finalTotal > MAX_FINAL_TOTAL_FACTOR * Math.max(computed, 1)) {
+    throw new OrderError(`El precio final no puede ser negativo ni más de ${MAX_FINAL_TOTAL_FACTOR} veces lo calculado.`);
+  }
   const totals = {
     ...productTotals,
     subtotal: productsSubtotal + extrasSubtotal,
-    total: productTotals.total + extrasSubtotal,
+    adjustment: finalTotal - computed,
+    total: finalTotal,
   };
 
   return db.transaction(async (tx) => {
