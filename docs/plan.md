@@ -266,7 +266,7 @@ Pasos:
   momento): tabla `featured_products` (producto + posición). Panel
   `/admin/destacados` (Web → Destacados): buscar y agregar (hasta 8), subir/bajar,
   quitar y Guardar. Home: "Ingresos destacados" con `featuredProductsForHome` (elegidos
-  visibles en orden + últimos cargados para completar). ⬜ Prueba del dueño.
+  visibles en orden + últimos cargados para completar). ✅ Probado por el dueño (2026-12-16).
 
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).
