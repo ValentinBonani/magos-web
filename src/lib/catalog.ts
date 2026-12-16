@@ -1,7 +1,7 @@
-import { and, asc, count, desc, eq, gte, isNotNull, lte, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNotNull, lte, notInArray, sql, type SQL } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
-import { categories, productImages, products, type Section } from "@/db/schema";
+import { categories, featuredProducts, MAX_FEATURED, productImages, products, type Section } from "@/db/schema";
 import { DURATION_FILTERS, type DurationFilter } from "@/lib/duration";
 
 // Consultas de la tienda pública. Solo muestran productos visibles (active).
@@ -97,11 +97,21 @@ export async function listProducts(filters: ProductFilters) {
   return { items, total, page, pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
 }
 
-export async function latestProducts(limit: number) {
-  return cardQuery()
+// "Ingresos destacados" de la home: los elegidos en el panel, en su orden (solo los
+// visibles). Si hay menos de MAX_FEATURED, se completa con los últimos cargados.
+export async function featuredProductsForHome() {
+  const chosen = await cardQuery()
+    .innerJoin(featuredProducts, eq(featuredProducts.productId, products.id))
     .where(eq(products.active, true))
+    .orderBy(asc(featuredProducts.position));
+  if (chosen.length >= MAX_FEATURED) return chosen.slice(0, MAX_FEATURED);
+
+  const ids = chosen.map((p) => p.id);
+  const rest = await cardQuery()
+    .where(and(eq(products.active, true), ids.length ? notInArray(products.id, ids) : undefined))
     .orderBy(...storeOrder)
-    .limit(limit);
+    .limit(MAX_FEATURED - chosen.length);
+  return [...chosen, ...rest];
 }
 
 // Sugerencias del buscador (cabecera).

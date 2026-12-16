@@ -261,6 +261,13 @@ Pasos:
   calculado"). El detalle del pedido muestra el ajuste; la ganancia de estadísticas lo
   suma. Prueba automática (5 casos) OK. (Arreglado: el precio final editado se leía como $0; con el campo vacío no se puede registrar.) ✅ Probado por el dueño (2026-12-16).
 
+### Ingresos destacados en la home · 🟡 (2026-12-16)
+- Migración `0020_destacados` (aplicada, cargada con los 8 últimos ingresos de ese
+  momento): tabla `featured_products` (producto + posición). Panel
+  `/admin/destacados` (Web → Destacados): buscar y agregar (hasta 8), subir/bajar,
+  quitar y Guardar. Home: "Ingresos destacados" con `featuredProductsForHome` (elegidos
+  visibles en orden + últimos cargados para completar). ⬜ Prueba del dueño.
+
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).
 - Eventos (próximos arriba, pasados abajo).

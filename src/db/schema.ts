@@ -473,3 +473,20 @@ export const sessionPayments = pgTable(
     check("session_payments_amount_positive", sql`${t.amount} > 0`),
   ],
 ).enableRLS();
+
+// ---------- Ingresos destacados (home) ----------
+
+// Productos elegidos a mano para la sección "Ingresos destacados" de la home, en orden
+// (position 0 = primero). Si un producto se borra, sale de la lista.
+export const MAX_FEATURED = 8;
+
+export const featuredProducts = pgTable(
+  "featured_products",
+  {
+    productId: uuid("product_id")
+      .primaryKey()
+      .references(() => products.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+  },
+  (t) => [uniqueIndex("featured_products_position_idx").on(t.position)],
+).enableRLS();

@@ -141,6 +141,13 @@
       "when": 1797429438969,
       "tag": "0019_ajuste_precio",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797429875046,
+      "tag": "0020_destacados",
+      "breakpoints": true
     }
   ]
 }

@@ -2,7 +2,7 @@ import { Logo } from "@/components/theme";
 import Link from "next/link";
 import { ProductGrid } from "@/components/store/product-card";
 import { SECTION_LABELS, SECTIONS } from "@/db/schema";
-import { latestProducts } from "@/lib/catalog";
+import { featuredProductsForHome } from "@/lib/catalog";
 import { mapsUrl, SITE } from "@/lib/site";
 
 const SECTION_BLURBS: Record<(typeof SECTIONS)[number], string> = {
@@ -14,7 +14,7 @@ const SECTION_BLURBS: Record<(typeof SECTIONS)[number], string> = {
 };
 
 export default async function Home() {
-  const latest = await latestProducts(8);
+  const featured = await featuredProductsForHome();
 
   return (
     <div className="space-y-12">
@@ -38,10 +38,10 @@ export default async function Home() {
         ))}
       </section>
 
-      {latest.length > 0 && (
+      {featured.length > 0 && (
         <section className="space-y-4">
-          <h2 className="text-2xl font-semibold">Últimos ingresos</h2>
-          <ProductGrid products={latest} />
+          <h2 className="text-2xl font-semibold">Ingresos destacados</h2>
+          <ProductGrid products={featured} />
         </section>
       )}
 
