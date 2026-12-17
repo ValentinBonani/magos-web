@@ -17,10 +17,10 @@ export default async function Home() {
   const featured = await featuredProductsForHome();
 
   return (
-    <div className="space-y-12">
-      <section className="flex flex-col items-center gap-6 rounded-2xl bg-gradient-to-b from-primary/10 to-transparent px-4 py-10 text-center sm:py-14">
-        <Logo priority className="h-auto w-full max-w-xs sm:max-w-sm" />
-        <p className="max-w-md text-lg text-muted-foreground">{SITE.tagline}.</p>
+    <div className="space-y-8">
+      <section className="flex flex-col items-center gap-5 rounded-2xl bg-gradient-to-b from-primary/10 to-transparent px-4 py-8 text-center sm:py-10.5">
+        <Logo priority className="h-auto w-full max-w-68 sm:max-w-82" />
+        <p className="max-w-md text-base text-muted-foreground">{SITE.tagline}.</p>
       </section>
 
       <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
