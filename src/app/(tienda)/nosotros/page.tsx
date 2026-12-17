@@ -24,7 +24,7 @@ export default function AboutPage() {
           fetchPriority="high"
           className="h-auto w-full rounded-2xl lg:order-last"
         />
-        <div className="space-y-4 text-xl leading-relaxed text-muted-foreground">
+        <div className="space-y-4 text-xl leading-relaxed text-foreground">
           <p>
             En Magos del Sur creemos que los juegos son mucho más que una forma de
             entretenimiento: son una excusa para compartir, conocer gente, hacer amigos y vivir
@@ -39,7 +39,7 @@ export default function AboutPage() {
           </p>
         </div>
       </div>
-      <div className="space-y-4 text-xl leading-relaxed text-muted-foreground">
+      <div className="space-y-4 text-xl leading-relaxed text-foreground">
         <p>
           Contamos con una enorme ludoteca a disposición para que puedas explorar, aprender y
           disfrutar de cientos de experiencias diferentes. Además, organizamos partidas y
