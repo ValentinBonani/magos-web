@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
 import { DEFAULT_RESTOCK_PERIOD, loadRestock, RESTOCK_PERIODS, type RestockPeriod } from "@/lib/restock";
 import { cn } from "@/lib/utils";
+import { AutoSubmitSelect } from "../productos/auto-submit-select";
 
 const monthsLabel = (m: number) => (m === 1 ? "1 mes" : `${m} meses`);
 
@@ -12,7 +13,12 @@ export default async function RestockPage({ searchParams }: PageProps<"/admin/re
   await requireAdmin();
   const sp = await searchParams;
   const months = RESTOCK_PERIODS.find((m) => String(m) === sp.meses) ?? DEFAULT_RESTOCK_PERIOD;
-  const groups = await loadRestock(months as RestockPeriod);
+  const allGroups = await loadRestock(months as RestockPeriod);
+  // Filtro por editorial / grupo (?grupo=<key>). Si ya no tiene nada para reponer, se ven todas.
+  const selected = allGroups.find((g) => g.key === sp.grupo)?.key ?? "";
+  const groups = selected ? allGroups.filter((g) => g.key === selected) : allGroups;
+  const periodHref = (m: number) =>
+    `/admin/reposicion?meses=${m}${selected ? `&grupo=${encodeURIComponent(selected)}` : ""}`;
 
   return (
     <div className="space-y-4">
@@ -24,17 +30,42 @@ export default async function RestockPage({ searchParams }: PageProps<"/admin/re
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1">
-        <span className="mr-1 text-sm text-muted-foreground">Ventas de los últimos</span>
-        {RESTOCK_PERIODS.map((m) => (
-          <Link
-            key={m}
-            href={`/admin/reposicion?meses=${m}`}
-            className={buttonVariants({ variant: m === months ? "secondary" : "ghost", size: "sm" })}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <form className="flex items-center gap-2">
+          <input type="hidden" name="meses" value={months} />
+          <AutoSubmitSelect
+            name="grupo"
+            defaultValue={selected}
+            aria-label="Editorial"
+            className="h-8 rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            {monthsLabel(m)}
-          </Link>
-        ))}
+            <option value="">Todas las editoriales ({allGroups.length})</option>
+            {[...allGroups]
+              .sort((a, b) => a.label.localeCompare(b.label))
+              .map((g) => (
+                <option key={g.key} value={g.key}>
+                  {g.label} ({g.items.length + g.unmatchedRequests.length})
+                </option>
+              ))}
+          </AutoSubmitSelect>
+          <noscript>
+            <button type="submit" className={buttonVariants({ variant: "outline", size: "sm" })}>
+              Filtrar
+            </button>
+          </noscript>
+        </form>
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="mr-1 text-sm text-muted-foreground">Ventas de los últimos</span>
+          {RESTOCK_PERIODS.map((m) => (
+            <Link
+              key={m}
+              href={periodHref(m)}
+              className={buttonVariants({ variant: m === months ? "secondary" : "ghost", size: "sm" })}
+            >
+              {monthsLabel(m)}
+            </Link>
+          ))}
+        </div>
       </div>
 
       {groups.length === 0 ? (

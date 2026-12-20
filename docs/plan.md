@@ -310,6 +310,7 @@ Pasos:
   sugerida y costo del pedido sugerido por grupo, encargos pendientes por producto y
   los de productos que no tenemos.
 - Prueba automática (criterio, sugerido, orden, encargos, datos reales) OK.
+- Filtro por editorial (`?grupo=`), agregado después de la prueba del dueño. Subido (2026-12-20).
 - ✅ Prueba del dueño en local (2026-12-20): OK. Subido a GitHub (deploy a producción).
 
 ## Después del lanzamiento

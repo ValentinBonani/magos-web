@@ -409,6 +409,8 @@ Panel → Catálogo → Reposición: qué hay que volver a pedir, por proveedor.
   está agotado y se vendió) y link para editarlo.
 - **Encargos pendientes:** al lado de cada producto ("3 encargos"); y los de productos
   que no tenemos, dentro del grupo de su editorial.
+- **Filtro por editorial** (2026-12-20): selector con las editoriales y grupos que
+  tienen algo para reponer (se mantiene al cambiar el período).
 - Solo se ve en pantalla (sin copiar/exportar por ahora).
 
 ### Funcionalidades a futuro (no para el lanzamiento)
