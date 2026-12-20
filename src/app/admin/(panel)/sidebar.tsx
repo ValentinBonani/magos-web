@@ -4,6 +4,7 @@ import {
   BookOpen,
   CalendarDays,
   ChartColumn,
+  ClipboardList,
   Coffee,
   Dices,
   Menu,
@@ -49,6 +50,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
       { href: "/admin/productos", label: "Productos", icon: Package },
       { href: "/admin/categorias", label: "Categorías", icon: Tags },
       { href: "/admin/editoriales", label: "Editoriales", icon: BookOpen },
+      { href: "/admin/encargos", label: "Encargos", icon: ClipboardList },
     ],
   },
   {
@@ -61,8 +63,9 @@ const GROUPS: { title: string; items: Item[] }[] = [
   },
 ];
 
-// Links del panel, con el activo marcado y los contadores (pedidos a atender, stock bajo).
-export function AdminNav({ pending, lowStock }: { pending: number; lowStock: number }) {
+// Links del panel, con el activo marcado y los contadores (pedidos a atender, stock bajo,
+// encargos pendientes).
+export function AdminNav({ pending, lowStock, requests }: { pending: number; lowStock: number; requests: number }) {
   const pathname = usePathname();
 
   return (
@@ -98,6 +101,11 @@ export function AdminNav({ pending, lowStock }: { pending: number; lowStock: num
                         title="Productos con stock bajo"
                       >
                         {lowStock}
+                      </span>
+                    )}
+                    {href === "/admin/encargos" && requests > 0 && (
+                      <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground" title="Encargos pendientes">
+                        {requests}
                       </span>
                     )}
                   </Link>

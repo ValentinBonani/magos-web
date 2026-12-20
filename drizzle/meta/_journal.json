@@ -162,6 +162,13 @@
       "when": 1797431485081,
       "tag": "0022_caja_correccion_cobro",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797776127003,
+      "tag": "0023_encargos",
+      "breakpoints": true
     }
   ]
 }

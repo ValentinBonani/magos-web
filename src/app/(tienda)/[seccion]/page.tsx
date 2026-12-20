@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Pagination } from "@/components/store/pagination";
 import { ProductGrid } from "@/components/store/product-card";
+import { RequestCta } from "@/components/store/request-cta";
 import { isGameSection, SECTION_LABELS, SECTIONS, type Section } from "@/db/schema";
 import { listProducts, sectionFilterOptions } from "@/lib/catalog";
 import { isDurationFilter } from "@/lib/duration";
@@ -80,6 +81,7 @@ export default async function SectionPage({ params, searchParams }: PageProps<"/
         page={result.page}
         pageCount={result.pageCount}
       />
+      <RequestCta className="mx-auto max-w-md" />
     </div>
   );
 }

@@ -113,9 +113,21 @@ export function SearchBox({ className }: { className?: string }) {
           className="absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-xl border bg-popover shadow-lg"
         >
           {results.length === 0 ? (
-            <li className="px-4 py-3 text-sm text-muted-foreground">
-              No encontramos productos con &quot;{term}&quot;.
-            </li>
+            <>
+              <li className="px-4 pt-3 pb-1 text-sm text-muted-foreground">
+                No encontramos productos con &quot;{term}&quot;.
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => go(`/encargar?q=${encodeURIComponent(term)}`)}
+                  className="w-full px-4 pt-1 pb-3 text-left text-sm text-primary hover:underline"
+                >
+                  ¿Lo buscás? Encargalo y te avisamos
+                </button>
+              </li>
+            </>
           ) : (
             <>
               {results.map((r, i) => (

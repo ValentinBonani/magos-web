@@ -11,7 +11,7 @@ type Items = Pick<OrderItem, "name" | "unitPrice" | "quantity">[];
 
 const VIOLET = "#835ca3";
 
-function layout(title: string, body: string) {
+export function layout(title: string, body: string) {
   return `<!doctype html><html><body style="margin:0;background:#f4f2f6;font-family:Arial,Helvetica,sans-serif;color:#1d1d1b">
 <table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 <table width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:12px;overflow:hidden">
@@ -26,9 +26,9 @@ ${escapeHtml(SITE.address)}, ${escapeHtml(SITE.city)} · WhatsApp ${escapeHtml(S
 </table></td></tr></table></body></html>`;
 }
 
-const p = (html: string) => `<p style="margin:0 0 12px;line-height:1.5">${html}</p>`;
+export const p = (html: string) => `<p style="margin:0 0 12px;line-height:1.5">${html}</p>`;
 
-function button(href: string, label: string) {
+export function button(href: string, label: string) {
   return `<p style="margin:20px 0"><a href="${href}" style="display:inline-block;background:${VIOLET};color:#fff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold">${label}</a></p>`;
 }
 

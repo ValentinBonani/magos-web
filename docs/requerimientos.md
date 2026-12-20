@@ -369,7 +369,29 @@ total a cobrar.
 - **Ganancia en estadísticas:** los turnos cuentan como **ganancia completa** (no
   tienen costo); los consumibles, precio menos costo.
 
+### Encargos (definido 2026-12-20)
+Para que los clientes pidan productos que no tenemos.
+- **Dónde aparece (para empezar; el dueño los revisa y puede agregar o sacar):**
+  búsqueda sin resultados (en la página y en el desplegable del buscador), producto
+  agotado ("Avisame cuando llegue", con el producto y
+  la editorial ya completos y vinculado al producto), al final de cada sección y en el
+  pie de página.
+- **Página `/encargar`:** editorial (opcional: las editoriales del panel + "Otra", que
+  muestra un campo de texto), producto que busca (obligatorio), comentario (opcional),
+  nombre, teléfono y email (obligatorios). Captcha invisible; los contactos bloqueados
+  no pueden encargar; límite de encargos por IP y por contacto. Email de confirmación
+  al cliente. **A los dueños no les llega aviso** (solo el contador del panel).
+- **Panel (Catálogo → Encargos):** pestañas Pendientes / Avisados / Descartados.
+  Agrupados por editorial (las de "Otra" por el texto escrito; "Sin editorial") y,
+  dentro, los encargos del mismo producto juntos ("Wingspan — 3 personas").
+- **Avisar que llegó:** a mano (no automático por ahora). Se elige el producto del
+  catálogo (opcional) y se avisa por **email** (con link al producto) y/o por
+  **WhatsApp** (mensaje ya escrito). Se puede avisar a todo un grupo junto.
+- **Descartar:** con motivo opcional (nota interna); **al cliente no le llega nada**.
+  Se puede volver a pendiente.
+
 ### Funcionalidades a futuro (no para el lanzamiento)
+- Aviso automático de los Encargos cuando se carga stock del producto.
 - Lector de código de barras en el mostrador (campo "código de barras" en el producto).
 - Lista de deseos (requiere cuentas de cliente).
 - Newsletter.
@@ -377,7 +399,8 @@ total a cobrar.
 ### Fuera de alcance (por ahora)
 - Reseñas/valoraciones de clientes.
 - Facturación electrónica (ARCA): el dueño factura a mano al final del día.
-- Preventa y aviso de "avisame cuando haya stock" para productos agotados.
+- Preventa. (El "avisame cuando llegue" de los productos agotados se resolvió con los
+  Encargos.)
 - **Cuotas sin interés** (el dueño tiene que averiguar costos/condiciones en Mercado Pago).
 - Cupones de descuento.
 - Cuentas de cliente (historial de pedidos, etc.).

@@ -100,14 +100,22 @@ export default async function ProductPage({ params }: PageProps<"/producto/[slug
           )}
 
           {soldOut ? (
-            <a
-              href={whatsappUrl(`¡Hola! Quería saber si va a volver a entrar "${product.name}".`)}
-              target="_blank"
-              rel="noopener"
-              className={buttonVariants({ size: "lg", className: "w-full sm:w-auto" })}
-            >
-              Consultar por WhatsApp si vuelve
-            </a>
+            <>
+              <Link
+                href={`/encargar?producto=${product.slug}`}
+                className={buttonVariants({ size: "lg", className: "w-full sm:w-auto" })}
+              >
+                Avisame cuando llegue
+              </Link>
+              <a
+                href={whatsappUrl(`¡Hola! Quería saber si va a volver a entrar "${product.name}".`)}
+                target="_blank"
+                rel="noopener"
+                className="block text-sm text-muted-foreground hover:text-foreground hover:underline"
+              >
+                O consultanos por WhatsApp
+              </a>
+            </>
           ) : (
             <>
               <AddToCart productId={product.id} stock={product.stock} />

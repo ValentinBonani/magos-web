@@ -545,3 +545,49 @@ export const cashMovements = pgTable(
     check("cash_movements_amount_positive", sql`${t.amount} > 0`),
   ],
 ).enableRLS();
+
+// ---------- Encargos (productos que piden los clientes y no tenemos) ----------
+
+export const PRODUCT_REQUEST_STATUSES = ["pendiente", "avisado", "descartado"] as const;
+export type ProductRequestStatus = (typeof PRODUCT_REQUEST_STATUSES)[number];
+export const productRequestStatusEnum = pgEnum("product_request_status", PRODUCT_REQUEST_STATUSES);
+
+export const productRequests = pgTable(
+  "product_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Editorial elegida de la lista (si se borra, queda el nombre en publisherName).
+    publisherId: uuid("publisher_id").references(() => publishers.id, { onDelete: "set null" }),
+    // Nombre de la editorial: el de la lista al momento de encargar, o el que escribió
+    // el cliente en "Otra". Vacío = sin editorial.
+    publisherName: text("publisher_name"),
+    productName: text("product_name").notNull(),
+    comment: text("comment"),
+    // Producto agotado desde el que se hizo el encargo ("Avisame cuando llegue").
+    productId: uuid("product_id").references(() => products.id, { onDelete: "set null" }),
+    customerName: text("customer_name").notNull(),
+    customerEmail: text("customer_email").notNull(),
+    customerPhone: text("customer_phone").notNull(),
+    customerIp: text("customer_ip"),
+    status: productRequestStatusEnum("status").notNull().default("pendiente"),
+    // Aviso de "ya lo tenemos": producto del catálogo que se le ofreció (opcional) y si
+    // se le mandó email (el WhatsApp se manda a mano desde el panel).
+    notifiedAt: timestamp("notified_at", { withTimezone: true }),
+    notifiedProductId: uuid("notified_product_id").references(() => products.id, { onDelete: "set null" }),
+    notifiedByEmail: boolean("notified_by_email").notNull().default(false),
+    discardedAt: timestamp("discarded_at", { withTimezone: true }),
+    // Motivo del descarte: nota interna, el cliente no se entera.
+    discardReason: text("discard_reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    index("product_requests_status_idx").on(t.status, t.createdAt),
+    index("product_requests_email_idx").on(t.customerEmail),
+  ],
+).enableRLS();
+
+export type ProductRequest = typeof productRequests.$inferSelect;

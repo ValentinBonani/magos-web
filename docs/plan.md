@@ -286,6 +286,23 @@ Pasos:
   (`/admin/caja/[id]`).
 - Prueba automática (9 casos) OK. ⬜ Prueba del dueño.
 
+### Encargos · 🟡 en curso (2026-12-20; requerimientos: "Encargos")
+- ✅ Tabla `product_requests` (migración `0023_encargos`, aplicada). Lógica en
+  `src/lib/product-requests.ts`; link de WhatsApp al cliente en
+  `src/lib/request-whatsapp.ts` (sin código de área asume 11).
+- ✅ Página `/encargar` (`?producto=<slug>` desde un agotado, `?q=` desde la búsqueda) y
+  botones en búsqueda sin resultados (página y desplegable del buscador), producto
+  agotado ("Avisame cuando llegue"; el
+  WhatsApp queda como link secundario), final de cada sección y pie. Captcha, campo
+  trampa, contactos bloqueados y límite de 5 por contacto / 10 por IP en 24 hs. Email
+  de confirmación.
+- ✅ Panel `/admin/encargos` (Catálogo → Encargos, contador de pendientes): pendientes
+  agrupados por editorial y producto; "Ya lo tenemos" (producto del catálogo opcional,
+  WhatsApp por persona, email opcional) y "Descartar" (motivo interno), para todo el
+  grupo o los tildados. Avisados y Descartados en tabla, con "Volver a pendiente".
+- Prueba automática (lógica, límites, WhatsApp, consulta del panel) OK.
+- ✅ Prueba del dueño en local (2026-12-20): OK. Subido a GitHub (deploy a producción).
+
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).
 - Eventos (próximos arriba, pasados abajo).

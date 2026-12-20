@@ -3,10 +3,10 @@ import { Logo } from "@/components/theme";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ExternalLink, LogOut } from "lucide-react";
 import Link from "next/link";
-import { count, inArray } from "drizzle-orm";
+import { count, eq, inArray } from "drizzle-orm";
 import { buttonVariants } from "@/components/ui/button";
 import { db } from "@/db";
-import { orders } from "@/db/schema";
+import { orders, productRequests } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
 import { countLowStock } from "@/lib/low-stock";
 import { NEEDS_ATTENTION } from "@/lib/order-rules";
@@ -18,9 +18,10 @@ export const metadata: Metadata = { title: "Panel — Magos del Sur" };
 
 export default async function PanelLayout({ children }: LayoutProps<"/admin">) {
   const admin = await requireAdmin();
-  const [[{ pending }], lowStock] = await Promise.all([
+  const [[{ pending }], lowStock, [{ requests }]] = await Promise.all([
     db.select({ pending: count() }).from(orders).where(inArray(orders.status, NEEDS_ATTENTION)),
     countLowStock(),
+    db.select({ requests: count() }).from(productRequests).where(eq(productRequests.status, "pendiente")),
   ]);
 
   const brand = (
@@ -34,7 +35,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/admin">) {
   const sidebar = (
     <div className="flex h-full flex-col gap-6 overflow-y-auto p-4">
       {brand}
-      <AdminNav pending={pending} lowStock={lowStock} />
+      <AdminNav pending={pending} lowStock={lowStock} requests={requests} />
       <div className="mt-auto space-y-3 border-t pt-4">
         <p className="truncate px-1 text-xs text-muted-foreground" title={admin.email ?? undefined}>
           {admin.email}
