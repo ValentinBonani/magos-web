@@ -286,7 +286,7 @@ Pasos:
   (`/admin/caja/[id]`).
 - Prueba automática (9 casos) OK. ⬜ Prueba del dueño.
 
-### Encargos · 🟡 en curso (2026-12-20; requerimientos: "Encargos")
+### Encargos · 🟡 (2026-12-20; requerimientos: "Encargos")
 - ✅ Tabla `product_requests` (migración `0023_encargos`, aplicada). Lógica en
   `src/lib/product-requests.ts`; link de WhatsApp al cliente en
   `src/lib/request-whatsapp.ts` (sin código de área asume 11).

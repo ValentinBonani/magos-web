@@ -57,6 +57,9 @@ Repo: https://github.com/ValentinBonani/magos-web
 - **Opcionales:** jugadores mínimos, jugadores máximos, edad mínima, duración (mínima y
   máxima, en minutos; agregada 2026-12-07), editorial.
 - No hacen falta por ahora: idioma, dificultad.
+- **Precios en la ficha (2026-12-20):** grande el de transferencia (con su %); abajo el
+  de **efectivo al retirar por el local** (con su %) y después el de débito/crédito por
+  Mercado Pago (precio de lista).
 - **Sin precio de oferta:** hay un solo precio por producto; para ofertas se baja el
   precio desde el panel.
 - **Precio de venta calculado (2026-11-30):** en el panel se carga el **precio de

@@ -41,8 +41,9 @@ export default async function ProductPage({ params }: PageProps<"/producto/[slug
   const product = await getProductBySlug((await params).slug);
   if (!product) notFound();
 
-  const { transferDiscountPercent } = await getSettings();
+  const { transferDiscountPercent, cashDiscountPercent } = await getSettings();
   const transferPrice = computeTotals(product.price, transferDiscountPercent).total;
+  const cashPrice = computeTotals(product.price, cashDiscountPercent).total;
   const soldOut = product.stock === 0;
   const players = playersText(product.minPlayers, product.maxPlayers);
   const duration = durationText(product.minDuration, product.maxDuration);
@@ -72,8 +73,8 @@ export default async function ProductPage({ params }: PageProps<"/producto/[slug
 
         <div className="space-y-5">
           <h1 className="text-2xl font-semibold sm:text-3xl">{product.name}</h1>
-          {transferDiscountPercent > 0 ? (
-            <div className="space-y-1">
+          <div className="space-y-3">
+            {transferDiscountPercent > 0 ? (
               <p className="flex flex-wrap items-baseline gap-x-2">
                 <span className="text-3xl font-bold text-primary">{formatPrice(transferPrice)}</span>
                 <span className="text-sm text-muted-foreground">con transferencia</span>
@@ -81,15 +82,24 @@ export default async function ProductPage({ params }: PageProps<"/producto/[slug
                   {transferDiscountPercent}% de descuento
                 </span>
               </p>
-              {mercadoPagoEnabled() && (
+            ) : (
+              <p className="text-3xl font-bold text-primary">{formatPrice(product.price)}</p>
+            )}
+            {/* Efectivo y Mercado Pago, separados del precio principal. */}
+            <div className="space-y-1">
+              {cashDiscountPercent > 0 && (
                 <p className="text-muted-foreground">
-                  <span className="font-semibold text-foreground">{formatPrice(product.price)}</span> con débito o crédito a través de Mercado Pago
+                  <span className="font-semibold text-green-700 dark:text-green-400">{formatPrice(cashPrice)}</span> en efectivo al retirar por el
+                  local ({cashDiscountPercent}% de descuento)
+                </p>
+              )}
+              {mercadoPagoEnabled() && (transferDiscountPercent > 0 || cashDiscountPercent > 0) && (
+                <p className="text-muted-foreground">
+                  <span className="font-semibold text-sky-600 dark:text-sky-400">{formatPrice(product.price)}</span> con débito o crédito a través de Mercado Pago
                 </p>
               )}
             </div>
-          ) : (
-            <p className="text-3xl font-bold text-primary">{formatPrice(product.price)}</p>
-          )}
+          </div>
 
           {soldOut ? (
             <p className="font-medium text-destructive">Agotado</p>
