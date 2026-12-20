@@ -393,6 +393,24 @@ Para que los clientes pidan productos que no tenemos.
 - **Descartar:** con motivo opcional (nota interna); **al cliente no le llega nada**.
   Se puede volver a pendiente.
 
+### Reposición (definido 2026-12-20)
+Panel → Catálogo → Reposición: qué hay que volver a pedir, por proveedor.
+- **Qué entra:** productos visibles (los ocultos no) con **1 unidad o menos**, o cuyo
+  stock **no alcanza para un mes** al ritmo de venta del período elegido (ej.: 6
+  vendidos en 2 meses = 3 por mes; con 2 en stock, entra).
+- **Período:** selector de 1, 2, 3 o 6 meses (por defecto 2). Ventas como en
+  Estadísticas: web y mostrador cobradas, sin consumibles.
+- **Grupos:** juegos de mesa y de rol por **editorial** ("Sin editorial" si no tiene);
+  **Magic, Pokémon y Accesorios** cada uno en su propio grupo. Primero los grupos que
+  más vendieron (de lo que hay que reponer).
+- **Dentro de cada grupo:** primero los más vendidos en el período; los que no se
+  vendieron van al final, en gris. De cada uno: stock, vendidos, costo, **cantidad
+  sugerida** (lo necesario para cubrir 2 meses de ventas menos el stock; al menos 1 si
+  está agotado y se vendió) y link para editarlo.
+- **Encargos pendientes:** al lado de cada producto ("3 encargos"); y los de productos
+  que no tenemos, dentro del grupo de su editorial.
+- Solo se ve en pantalla (sin copiar/exportar por ahora).
+
 ### Funcionalidades a futuro (no para el lanzamiento)
 - Aviso automático de los Encargos cuando se carga stock del producto.
 - Lector de código de barras en el mostrador (campo "código de barras" en el producto).

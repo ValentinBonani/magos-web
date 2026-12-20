@@ -303,6 +303,15 @@ Pasos:
 - Prueba automática (lógica, límites, WhatsApp, consulta del panel) OK.
 - ✅ Prueba del dueño en local (2026-12-20): OK. Subido a GitHub (deploy a producción).
 
+### Reposición · 🟡 (2026-12-20; requerimientos: "Reposición")
+- ✅ Panel `/admin/reposicion` (Catálogo → Reposición; sin cambios en la base). Cálculo
+  en `src/lib/restock.ts` (`buildRestock`, separado de las consultas). Selector de
+  1/2/3/6 meses, grupos por editorial o sección (Magic, Pokémon, Accesorios), cantidad
+  sugerida y costo del pedido sugerido por grupo, encargos pendientes por producto y
+  los de productos que no tenemos.
+- Prueba automática (criterio, sugerido, orden, encargos, datos reales) OK.
+- ✅ Prueba del dueño en local (2026-12-20): OK. Subido a GitHub (deploy a producción).
+
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).
 - Eventos (próximos arriba, pasados abajo).

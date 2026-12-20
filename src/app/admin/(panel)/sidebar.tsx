@@ -9,6 +9,7 @@ import {
   Dices,
   Menu,
   Package,
+  PackageSearch,
   Settings,
   ShoppingBag,
   Star,
@@ -48,6 +49,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     title: "Catálogo",
     items: [
       { href: "/admin/productos", label: "Productos", icon: Package },
+      { href: "/admin/reposicion", label: "Reposición", icon: PackageSearch },
       { href: "/admin/categorias", label: "Categorías", icon: Tags },
       { href: "/admin/editoriales", label: "Editoriales", icon: BookOpen },
       { href: "/admin/encargos", label: "Encargos", icon: ClipboardList },
