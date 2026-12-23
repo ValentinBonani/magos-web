@@ -345,7 +345,7 @@ Pasos:
   último). Caja (solo la parte en efectivo), Cuentas (el resto al banco), resumen del
   día, Pedidos (lista y detalle con cada parte) y estadísticas (el descuento se reparte
   entre los productos por monto, ya no por %).
-- Prueba automática (10 casos) OK. ⬜ Prueba del dueño. ⬜ Al publicar: volver a correr
+- Prueba automática (10 casos) OK. ⬜ Prueba del dueño. ✅ Al publicar se volvió a correr
   la carga de `0025` para las ventas registradas entre la migración y el deploy.
 
 ## Después del lanzamiento
