@@ -10,6 +10,7 @@ import {
   Menu,
   Package,
   PackageSearch,
+  PiggyBank,
   Settings,
   ShoppingBag,
   Star,
@@ -33,6 +34,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     items: [
       { href: "/admin/mostrador", label: "Mostrador", icon: Store },
       { href: "/admin/caja", label: "Caja", icon: Wallet },
+      { href: "/admin/cuentas", label: "Cuentas", icon: PiggyBank },
       { href: "/admin/pedidos", label: "Pedidos", icon: ShoppingBag },
       { href: "/admin/clientes", label: "Clientes", icon: Users },
       { href: "/admin/estadisticas", label: "Estadísticas", icon: ChartColumn },

@@ -169,6 +169,13 @@
       "when": 1797776127003,
       "tag": "0023_encargos",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798035414053,
+      "tag": "0024_cuentas",
+      "breakpoints": true
     }
   ]
 }

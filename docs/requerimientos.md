@@ -323,6 +323,29 @@ el cliente paga). Medidas:
 - **Historial:** turnos por día con apertura, cierre, esperado, contado y diferencia,
   más el resumen del día.
 
+### Cuentas: plata de Magos por persona y en el banco (definido 2026-12-23)
+Sección del panel donde se ve cuánta plata de Magos tiene cada uno y se cargan gastos.
+La ven todos los admin.
+- **Cuentas:** Sofi, Valen y Maty (el efectivo de Magos que tiene cada socio) y
+  **Magos** (la cuenta bancaria). Es una lista de nombres, no está atada a los usuarios.
+- **Magos (banco):** suma sola lo cobrado por transferencia, tarjeta y Mercado Pago
+  (todo cae en la misma cuenta): ventas del Mostrador, pagos de mesas y pedidos web ya
+  cobrados. Se registra el monto bruto; las comisiones o demoras se corrigen con un
+  ajuste.
+- **Saldo inicial:** cada cuenta arranca con un saldo cargado a mano ("hoy hay $X"), y
+  desde ese momento se suman los movimientos. Se puede volver a fijar el saldo real
+  cuando haga falta.
+- **La plata que se lleva un socio es de Magos** (la tiene él). En la caja, al cargar un
+  retiro se puede elegir quién se lo lleva, y al cerrar la caja se puede cargar "se lleva
+  $X" con el socio; eso suma en su cuenta. Un ingreso a la caja hecho por un socio
+  (por ejemplo, cambio) resta de su cuenta.
+- **Movimientos a mano:** gasto (monto, descripción, fecha, categoría y qué cuenta lo
+  pagó), traspaso entre cuentas (por ejemplo, un socio deposita en el banco), **retiro
+  de ganancia** (un socio se queda con plata como ganancia: sale de su cuenta) y ajuste.
+  Se pueden borrar.
+- **Categorías de gastos:** proveedores, alquiler, servicios, sueldos y otro. Sin
+  comprobante.
+
 ### Mesas de juego (definido 2026-12-12)
 El local tiene mesas donde la gente juega con la ludoteca. Desde el panel se abre cada
 mesa, se lleva lo que consume y los turnos de cada persona, y al liberarla se ve el

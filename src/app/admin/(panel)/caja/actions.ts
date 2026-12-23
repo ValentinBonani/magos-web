@@ -27,6 +27,9 @@ const money = (label: string, min: number) =>
 
 const note = z.string().trim().max(300, "La nota es muy larga.");
 
+// Cuenta elegida en un <select>: vacío = nadie.
+const optionalAccount = z.preprocess((v) => (v === "" || v == null ? null : v), z.uuid("Cuenta inválida.").nullable());
+
 async function run(fn: () => Promise<unknown>): Promise<CashState> {
   await requireAdmin();
   try {
@@ -53,6 +56,7 @@ export async function addMovement(shiftId: string, _prev: CashState, formData: F
       z.enum(CASH_MOVEMENT_KINDS, { error: "Elegí si es ingreso o retiro." }).parse(formData.get("kind")),
       money("el monto", 1).parse(formData.get("amount")),
       z.string().trim().min(1, "Contá el motivo (ej.: pago a proveedor).").max(200).parse(formData.get("reason")),
+      optionalAccount.parse(formData.get("accountId")),
     ),
   );
 }
@@ -64,9 +68,17 @@ export async function deleteMovement(movementId: string): Promise<CashState> {
 export async function closeShift(shiftId: string, _prev: CashState, formData: FormData): Promise<CashState> {
   const id = z.uuid().safeParse(shiftId);
   if (!id.success) return { error: "Turno inválido." };
-  const result = await run(() =>
-    cash.closeShift(id.data, money("lo contado", 0).parse(formData.get("counted")), note.parse(formData.get("note") ?? "")),
-  );
+  const result = await run(() => {
+    const takenAccountId = optionalAccount.parse(formData.get("takenAccountId"));
+    const takenAmount = toInt(formData.get("takenAmount"));
+    if (takenAmount && !takenAccountId) throw new cash.CashError("Elegí quién se lleva la plata.");
+    return cash.closeShift(
+      id.data,
+      money("lo contado", 0).parse(formData.get("counted")),
+      note.parse(formData.get("note") ?? ""),
+      takenAccountId && takenAmount ? { amount: takenAmount, accountId: takenAccountId } : null,
+    );
+  });
   if (result.error) return result;
   redirect(`/admin/caja/${id.data}`);
 }

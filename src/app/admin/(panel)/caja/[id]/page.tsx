@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { cashShifts } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
 import { getShiftDetail } from "@/lib/cash";
+import { listAccounts } from "@/lib/funds";
 import { formatPrice } from "@/lib/format";
 import { formatDateTime } from "@/lib/order-rules";
 import { formatDuration, formatTime } from "@/lib/play-tables";
@@ -20,7 +21,8 @@ export default async function CashShiftPage({ params }: PageProps<"/admin/caja/[
   if (!shift) notFound();
   if (shift.status === "abierta") redirect("/admin/caja");
 
-  const { events, movements, summary } = await getShiftDetail(shift);
+  const [{ events, movements, summary }, accounts] = await Promise.all([getShiftDetail(shift), listAccounts()]);
+  const accountNames = Object.fromEntries(accounts.map((a) => [a.id, a.name]));
   const closedAt = shift.closedAt!;
   const expected = shift.expectedAmount ?? summary.expected;
   const counted = shift.countedAmount ?? 0;
@@ -55,6 +57,15 @@ export default async function CashShiftPage({ params }: PageProps<"/admin/caja/[
             {formatPrice(Math.abs(counted - expected))}
           </p>
         </div>
+        {shift.takenAmount && (
+          <p className="text-sm sm:col-span-3">
+            Al cerrar se llevó {formatPrice(shift.takenAmount)}{" "}
+            <Link href={`/admin/cuentas/${shift.takenAccountId}`} className="font-medium text-primary hover:underline">
+              {accountNames[shift.takenAccountId!] ?? "?"}
+            </Link>
+            ; quedaron {formatPrice(counted - shift.takenAmount)} en la caja.
+          </p>
+        )}
         {(shift.openingNote || shift.closingNote) && (
           <div className="space-y-1 text-sm sm:col-span-3">
             {shift.openingNote && <p>Nota de apertura: {shift.openingNote}</p>}
@@ -79,7 +90,7 @@ export default async function CashShiftPage({ params }: PageProps<"/admin/caja/[
 
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Ingresos y retiros</h2>
-        <MovementsList movements={movements} />
+        <MovementsList movements={movements} accountNames={accountNames} />
       </section>
 
       <section className="space-y-2">

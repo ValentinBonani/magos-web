@@ -312,6 +312,22 @@ Pasos:
 - Prueba automática (criterio, sugerido, orden, encargos, datos reales) OK.
 - Filtro por editorial (`?grupo=`), agregado después de la prueba del dueño. Subido (2026-12-20).
 - ✅ Prueba del dueño en local (2026-12-20): OK. Subido a GitHub (deploy a producción).
+### Cuentas: plata por persona, banco y gastos · 🟡 en curso (2026-12-23; requerimientos: "Cuentas")
+- ✅ Migración `0024_cuentas` (aplicada): `fund_accounts` (Magos = banco, Sofi, Valen,
+  Maty; saldo inicial y desde cuándo, arrancan en $0) y `fund_movements` (gasto con
+  categoría, traspaso, retiro de ganancia, ajuste con signo); `cash_movements.account_id`
+  (quién se lleva o pone la plata) y `cash_shifts.taken_amount/taken_account_id` (lo que
+  se llevó alguien al cerrar).
+- ✅ Lógica en `src/lib/funds.ts`: saldo = saldo inicial + todo lo posterior (movimientos
+  a mano, retiros/ingresos de caja con titular, lo llevado al cerrar y, en el banco, los
+  cobros no efectivo agrupados por día).
+- ✅ `/admin/cuentas` (Ventas → Cuentas): saldos y total, cargar movimiento, movimientos
+  del mes (borrables) y gastos del mes por categoría. Detalle `/admin/cuentas/[id]` con
+  cada línea y el saldo después de cada una, y "Fijar saldo".
+- ✅ Caja: "Se lo lleva / Lo pone" en retiros e ingresos; al cerrar, "¿alguien se lleva
+  efectivo?" (lo que queda se propone como apertura del turno siguiente). Se ve en el
+  detalle del turno y en el historial.
+- Prueba automática (19 casos) OK. ⬜ Cargar los saldos reales. ⬜ Prueba del dueño.
 
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).

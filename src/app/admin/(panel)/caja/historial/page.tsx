@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { dayCash } from "@/lib/cash";
+import { listAccounts } from "@/lib/funds";
 import { formatPrice } from "@/lib/format";
 import { formatTime } from "@/lib/play-tables";
 import { addDays, argentinaToday, isDay } from "@/lib/stats";
@@ -13,7 +14,8 @@ export default async function CashHistoryPage({ searchParams }: PageProps<"/admi
   const { dia } = await searchParams;
   const today = argentinaToday();
   const day = isDay(dia) && dia <= today ? dia : today;
-  const { shifts, outside, outsideSummary } = await dayCash(day, addDays(day, 1));
+  const [{ shifts, outside, outsideSummary }, accounts] = await Promise.all([dayCash(day, addDays(day, 1)), listAccounts()]);
+  const accountNames = Object.fromEntries(accounts.map((a) => [a.id, a.name]));
 
   // Totales del día: turnos + fuera de turno.
   const cashSales = shifts.reduce((s, d) => s + d.summary.cashSales, 0) + outsideSummary.cashSales;
@@ -95,6 +97,11 @@ export default async function CashHistoryPage({ searchParams }: PageProps<"/admi
                     ) : (
                       <>
                         <span className="text-muted-foreground">Contado {formatPrice(shift.countedAmount ?? 0)}</span>
+                        {shift.takenAmount && (
+                          <span className="text-muted-foreground">
+                            Se llevó {formatPrice(shift.takenAmount)} {accountNames[shift.takenAccountId!] ?? "?"}
+                          </span>
+                        )}
                         <span className="ml-auto">
                           <DifferenceBadge difference={(shift.countedAmount ?? 0) - expected} />
                         </span>

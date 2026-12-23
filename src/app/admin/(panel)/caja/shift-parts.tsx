@@ -62,7 +62,15 @@ export function EventsList({ events }: { events: CashEvent[] }) {
   );
 }
 
-export function MovementsList({ movements, onDelete }: { movements: CashMovement[]; onDelete?: React.ReactNode[] }) {
+export function MovementsList({
+  movements,
+  accountNames = {},
+  onDelete,
+}: {
+  movements: CashMovement[];
+  accountNames?: Record<string, string>;
+  onDelete?: React.ReactNode[];
+}) {
   if (movements.length === 0) return <p className="text-sm text-muted-foreground">Sin ingresos ni retiros.</p>;
   return (
     <ul className="divide-y rounded-lg border text-sm">
@@ -72,7 +80,15 @@ export function MovementsList({ movements, onDelete }: { movements: CashMovement
           <span className={cn("w-16 font-medium", m.kind === "retiro" ? "text-red-700 dark:text-red-400" : "text-green-700 dark:text-green-400")}>
             {m.kind === "retiro" ? "Retiro" : "Ingreso"}
           </span>
-          <span className="flex-1">{m.reason}</span>
+          <span className="flex-1">
+            {m.reason}
+            {m.accountId && (
+              <span className="text-muted-foreground">
+                {" "}
+                · {m.kind === "retiro" ? "se lo llevó" : "lo puso"} {accountNames[m.accountId] ?? "?"}
+              </span>
+            )}
+          </span>
           <span className="w-24 text-right tabular-nums">
             {m.kind === "retiro" ? "−" : "+"} {formatPrice(m.amount)}
           </span>

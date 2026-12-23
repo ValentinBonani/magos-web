@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { getOpenShift, getShiftDetail, lastCountedAmount, type CashShift } from "@/lib/cash";
+import { listAccounts } from "@/lib/funds";
 import { formatPrice } from "@/lib/format";
 import { formatDateTime } from "@/lib/order-rules";
 import { formatDuration, requestTime } from "@/lib/play-tables";
@@ -26,7 +27,12 @@ export default async function CashPage() {
 
 async function OpenShift({ shift }: { shift: CashShift }) {
   const now = requestTime();
-  const { events, movements, summary } = await getShiftDetail(shift, new Date(now));
+  const [{ events, movements, summary }, accountRows] = await Promise.all([
+    getShiftDetail(shift, new Date(now)),
+    listAccounts(),
+  ]);
+  const accounts = accountRows.map(({ id, name, kind }) => ({ id, name, kind }));
+  const accountNames = Object.fromEntries(accounts.map((a) => [a.id, a.name]));
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
@@ -44,8 +50,11 @@ async function OpenShift({ shift }: { shift: CashShift }) {
 
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">Ingresos y retiros</h2>
-          <MovementForm shiftId={shift.id} />
-          <MovementsList movements={movements} onDelete={movements.map((m) => <DeleteMovementButton key={m.id} id={m.id} />)} />
+          <MovementForm shiftId={shift.id} accounts={accounts} />
+          <MovementsList
+            movements={movements}
+            accountNames={accountNames}
+            onDelete={movements.map((m) => <DeleteMovementButton key={m.id} id={m.id} />)} />
         </section>
 
         <section className="space-y-3">
@@ -64,7 +73,7 @@ async function OpenShift({ shift }: { shift: CashShift }) {
           <OtherMethods summary={summary} />
         </div>
         <div className="border-t pt-3">
-          <CloseShiftForm shiftId={shift.id} expected={summary.expected} />
+          <CloseShiftForm shiftId={shift.id} expected={summary.expected} accounts={accounts} />
         </div>
       </aside>
     </div>

@@ -7,6 +7,10 @@ import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { addMovement, closeShift, deleteMovement, openShift, type CashState } from "./actions";
 
+export type AccountOption = { id: string; name: string; kind: "socio" | "banco" };
+
+const selectClass = "h-8 rounded-lg border border-input bg-background px-2 text-sm";
+
 export function OpenShiftForm({ suggested }: { suggested: number | null }) {
   const [state, formAction, pending] = useActionState<CashState, FormData>(openShift, {});
   return (
@@ -45,7 +49,7 @@ export function OpenShiftForm({ suggested }: { suggested: number | null }) {
   );
 }
 
-export function MovementForm({ shiftId }: { shiftId: string }) {
+export function MovementForm({ shiftId, accounts }: { shiftId: string; accounts: AccountOption[] }) {
   const [kind, setKind] = useState<"retiro" | "ingreso">("retiro");
   const [formKey, setFormKey] = useState(0);
   const [state, formAction, pending] = useActionState<CashState, FormData>(async (prev, formData) => {
@@ -81,6 +85,19 @@ export function MovementForm({ shiftId }: { shiftId: string }) {
           maxLength={200}
           className="min-w-48 flex-1"
         />
+        <select
+          name="accountId"
+          defaultValue=""
+          className={selectClass}
+          aria-label={kind === "retiro" ? "Quién se lo lleva" : "Quién lo pone"}
+        >
+          <option value="">{kind === "retiro" ? "Se lo lleva: nadie" : "Lo pone: nadie"}</option>
+          {accounts.map((a) => (
+            <option key={a.id} value={a.id}>
+              {kind === "retiro" ? "Se lo lleva" : "Lo pone"}: {a.kind === "banco" ? `${a.name} (banco)` : a.name}
+            </option>
+          ))}
+        </select>
         <Button type="submit" variant="outline" disabled={pending}>
           Cargar
         </Button>
@@ -113,8 +130,18 @@ export function DeleteMovementButton({ id }: { id: string }) {
   );
 }
 
-export function CloseShiftForm({ shiftId, expected }: { shiftId: string; expected: number }) {
+export function CloseShiftForm({
+  shiftId,
+  expected,
+  accounts,
+}: {
+  shiftId: string;
+  expected: number;
+  accounts: AccountOption[];
+}) {
   const [counted, setCounted] = useState("");
+  const [taken, setTaken] = useState("");
+  const takenValue = taken.replace(/\D/g, "") === "" ? 0 : Number(taken.replace(/\D/g, ""));
   const [state, formAction, pending] = useActionState<CashState, FormData>(closeShift.bind(null, shiftId), {});
   const value = counted.replace(/\D/g, "") === "" ? null : Number(counted.replace(/\D/g, ""));
   const difference = value === null ? null : value - expected;
@@ -164,8 +191,46 @@ export function CloseShiftForm({ shiftId, expected }: { shiftId: string; expecte
           </p>
         )}
       </div>
+      <div className="space-y-1">
+        <p className="text-sm font-medium">¿Alguien se lleva efectivo?</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-32 items-center gap-1">
+            <span className="text-sm text-muted-foreground">$</span>
+            <Input
+              name="takenAmount"
+              value={taken}
+              onChange={(e) => setTaken(e.target.value)}
+              inputMode="numeric"
+              placeholder="0"
+              aria-label="Monto que se lleva"
+            />
+          </div>
+          <select name="takenAccountId" defaultValue="" className={selectClass} aria-label="Quién se lo lleva">
+            <option value="">Quién…</option>
+            {accounts
+              .filter((a) => a.kind === "socio")
+              .map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+          </select>
+        </div>
+        {value !== null && takenValue > 0 && (
+          <p className={cn("text-xs", takenValue > value ? "text-destructive" : "text-muted-foreground")}>
+            {takenValue > value
+              ? "No se puede llevar más de lo contado."
+              : `Queda en la caja para el próximo turno: ${formatPrice(value - takenValue)}.`}
+          </p>
+        )}
+      </div>
       <Input name="note" placeholder="Nota (opcional, ej.: por qué falta plata)" maxLength={300} />
-      <Button type="submit" size="lg" variant="destructive" disabled={pending || value === null}>
+      <Button
+        type="submit"
+        size="lg"
+        variant="destructive"
+        disabled={pending || value === null || (value !== null && takenValue > value)}
+      >
         {pending ? "Cerrando…" : "Cerrar caja"}
       </Button>
       {state.error && <p className="text-sm text-destructive">{state.error}</p>}

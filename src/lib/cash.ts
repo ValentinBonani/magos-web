@@ -3,6 +3,7 @@ import { db } from "@/db";
 import {
   cashMovements,
   cashShifts,
+  fundAccounts,
   orders,
   sessionPayments,
   tableSessions,
@@ -137,15 +138,24 @@ export async function getOpenShift() {
   return shift ?? null;
 }
 
-// Lo contado en el último cierre: es lo que se propone al abrir.
+// Lo que quedó en la caja en el último cierre (lo contado menos lo que se llevó
+// alguien): es lo que se propone al abrir.
 export async function lastCountedAmount() {
   const [last] = await db
-    .select({ counted: cashShifts.countedAmount })
+    .select({ counted: cashShifts.countedAmount, taken: cashShifts.takenAmount })
     .from(cashShifts)
     .where(eq(cashShifts.status, "cerrada"))
     .orderBy(desc(cashShifts.closedAt))
     .limit(1);
-  return last?.counted ?? null;
+  return last ? (last.counted ?? 0) - (last.taken ?? 0) : null;
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function assertAccount(tx: Tx, accountId: string | null) {
+  if (!accountId) return;
+  const [account] = await tx.select({ id: fundAccounts.id }).from(fundAccounts).where(eq(fundAccounts.id, accountId)).limit(1);
+  if (!account) throw new CashError("Cuenta inválida. Recargá la página.");
 }
 
 export async function openShift(openingAmount: number, note: string) {
@@ -157,16 +167,24 @@ export async function openShift(openingAmount: number, note: string) {
   });
 }
 
-async function lockOpenShift(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], shiftId: string) {
+async function lockOpenShift(tx: Tx, shiftId: string) {
   const [shift] = await tx.select().from(cashShifts).where(eq(cashShifts.id, shiftId)).for("update");
   if (!shift || shift.status !== "abierta") throw new CashError("La caja ya no está abierta. Recargá la página.");
   return shift;
 }
 
-export async function addMovement(shiftId: string, kind: CashMovementKind, amount: number, reason: string) {
+// accountId: quién se lleva la plata (retiro) o la pone (ingreso); mueve su cuenta.
+export async function addMovement(
+  shiftId: string,
+  kind: CashMovementKind,
+  amount: number,
+  reason: string,
+  accountId: string | null = null,
+) {
   await db.transaction(async (tx) => {
     await lockOpenShift(tx, shiftId);
-    await tx.insert(cashMovements).values({ shiftId, kind, amount, reason });
+    await assertAccount(tx, accountId);
+    await tx.insert(cashMovements).values({ shiftId, kind, amount, reason, accountId });
   });
 }
 
@@ -179,10 +197,20 @@ export async function deleteMovement(movementId: string) {
   });
 }
 
-// Cierra el turno: guarda lo que debería haber en este momento y lo contado.
-export async function closeShift(shiftId: string, countedAmount: number, note: string) {
+// Cierra el turno: guarda lo que debería haber en este momento y lo contado. taken: el
+// efectivo que se lleva alguien al cerrar (suma en su cuenta); el resto queda en la caja.
+export async function closeShift(
+  shiftId: string,
+  countedAmount: number,
+  note: string,
+  taken: { amount: number; accountId: string } | null = null,
+) {
+  if (taken && (taken.amount <= 0 || taken.amount > countedAmount)) {
+    throw new CashError("No se puede llevar más de lo contado.");
+  }
   return db.transaction(async (tx) => {
     const shift = await lockOpenShift(tx, shiftId);
+    await assertAccount(tx, taken?.accountId ?? null);
     const closedAt = new Date();
     const [events, movements] = await Promise.all([
       cashEvents(shift.openedAt, closedAt),
@@ -191,7 +219,15 @@ export async function closeShift(shiftId: string, countedAmount: number, note: s
     const { expected } = summarize(shift.openingAmount, events, movements);
     const [closed] = await tx
       .update(cashShifts)
-      .set({ status: "cerrada", closedAt, expectedAmount: expected, countedAmount, closingNote: note })
+      .set({
+        status: "cerrada",
+        closedAt,
+        expectedAmount: expected,
+        countedAmount,
+        closingNote: note,
+        takenAmount: taken?.amount ?? null,
+        takenAccountId: taken?.accountId ?? null,
+      })
       .where(eq(cashShifts.id, shiftId))
       .returning();
     return closed;

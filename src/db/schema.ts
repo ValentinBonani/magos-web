@@ -495,6 +495,69 @@ export const featuredProducts = pgTable(
   (t) => [uniqueIndex("featured_products_position_idx").on(t.position)],
 ).enableRLS();
 
+// ---------- Cuentas (plata de Magos por persona y en el banco) ----------
+
+// Dónde está la plata de Magos: el efectivo que tiene cada socio y la cuenta bancaria
+// (donde caen transferencias, tarjeta y Mercado Pago). El saldo de cada cuenta es su
+// saldo inicial más los movimientos desde esa fecha (ver src/lib/funds.ts).
+export const FUND_ACCOUNT_KINDS = ["socio", "banco"] as const;
+export type FundAccountKind = (typeof FUND_ACCOUNT_KINDS)[number];
+export const fundAccountKindEnum = pgEnum("fund_account_kind", FUND_ACCOUNT_KINDS);
+
+export const fundAccounts = pgTable(
+  "fund_accounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull().unique(),
+    kind: fundAccountKindEnum("kind").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    // Saldo real cargado a mano y desde cuándo vale: lo anterior no cuenta.
+    openingBalance: integer("opening_balance").notNull().default(0),
+    openingAt: timestamp("opening_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("fund_accounts_one_bank_idx").on(t.kind).where(sql`${t.kind} = 'banco'`)],
+).enableRLS();
+
+// gasto, traspaso y retiro de ganancia: sale `amount` de accountId (y en el traspaso
+// entra en toAccountId). ajuste: suma `amount` (puede ser negativo) en accountId.
+export const FUND_MOVEMENT_KINDS = ["gasto", "traspaso", "retiro_ganancia", "ajuste"] as const;
+export type FundMovementKind = (typeof FUND_MOVEMENT_KINDS)[number];
+export const fundMovementKindEnum = pgEnum("fund_movement_kind", FUND_MOVEMENT_KINDS);
+
+export const EXPENSE_CATEGORIES = ["proveedores", "alquiler", "servicios", "sueldos", "otro"] as const;
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+export const expenseCategoryEnum = pgEnum("expense_category", EXPENSE_CATEGORIES);
+
+export const fundMovements = pgTable(
+  "fund_movements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: fundMovementKindEnum("kind").notNull(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => fundAccounts.id, { onDelete: "restrict" }),
+    toAccountId: uuid("to_account_id").references(() => fundAccounts.id, { onDelete: "restrict" }),
+    amount: integer("amount").notNull(),
+    category: expenseCategoryEnum("category"),
+    description: text("description").notNull().default(""),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("fund_movements_account_idx").on(t.accountId),
+    index("fund_movements_to_account_idx").on(t.toAccountId),
+    index("fund_movements_occurred_at_idx").on(t.occurredAt),
+    check(
+      "fund_movements_shape",
+      sql`((${t.kind} = 'ajuste' and ${t.amount} <> 0) or (${t.kind} <> 'ajuste' and ${t.amount} > 0))
+        and (${t.kind} = 'gasto') = (${t.category} is not null)
+        and (${t.kind} = 'traspaso') = (${t.toAccountId} is not null)
+        and (${t.toAccountId} is null or ${t.toAccountId} <> ${t.accountId})`,
+    ),
+  ],
+).enableRLS();
+
 // ---------- Caja (turnos de apertura y cierre) ----------
 
 // Cada turno de caja: se abre con el efectivo inicial y se cierra con lo contado. Puede
@@ -515,11 +578,20 @@ export const cashShifts = pgTable(
     expectedAmount: integer("expected_amount"),
     countedAmount: integer("counted_amount"),
     closingNote: text("closing_note").notNull().default(""),
+    // Al cerrar, efectivo que se llevó alguien (suma en su cuenta); el resto queda en la
+    // caja para el turno siguiente.
+    takenAmount: integer("taken_amount"),
+    takenAccountId: uuid("taken_account_id").references(() => fundAccounts.id, { onDelete: "restrict" }),
   },
   (t) => [
     uniqueIndex("cash_shifts_one_open_idx").on(t.status).where(sql`${t.status} = 'abierta'`),
     index("cash_shifts_opened_at_idx").on(t.openedAt),
     check("cash_shifts_amounts", sql`${t.openingAmount} >= 0 and (${t.countedAmount} is null or ${t.countedAmount} >= 0)`),
+    check(
+      "cash_shifts_taken",
+      sql`(${t.takenAmount} is null) = (${t.takenAccountId} is null)
+        and (${t.takenAmount} is null or (${t.takenAmount} > 0 and ${t.takenAmount} <= ${t.countedAmount}))`,
+    ),
   ],
 ).enableRLS();
 
@@ -538,6 +610,8 @@ export const cashMovements = pgTable(
     kind: cashMovementKindEnum("kind").notNull(),
     amount: integer("amount").notNull(),
     reason: text("reason").notNull(),
+    // Quién se lleva la plata (retiro) o la pone (ingreso): mueve el saldo de su cuenta.
+    accountId: uuid("account_id").references(() => fundAccounts.id, { onDelete: "restrict" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
