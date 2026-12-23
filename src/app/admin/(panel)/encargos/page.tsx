@@ -12,6 +12,7 @@ import { groupKey } from "@/lib/product-requests";
 import { requestWhatsappUrl } from "@/lib/request-whatsapp";
 import { siteUrl } from "@/lib/site";
 import { restoreRequest } from "./actions";
+import { NewRequestForm } from "./new-request-form";
 import { PendingGroups, type PublisherGroup, type RequestItem } from "./pending-groups";
 
 const TABS: { key: ProductRequestStatus; label: string }[] = [
@@ -54,9 +55,13 @@ export default async function ProductRequestsPage({ searchParams }: PageProps<"/
           <Link href="/encargar" target="_blank" className="hover:underline">
             /encargar
           </Link>
-          ). Agrupados por editorial y por producto, para saber qué conseguir.
+          ) o que se cargaron acá. Agrupados por editorial y por producto, para saber qué conseguir.
         </p>
       </div>
+
+      <NewRequestForm
+        publishers={await db.select({ id: publishers.id, name: publishers.name }).from(publishers).orderBy(asc(publishers.name))}
+      />
 
       <div className="flex flex-wrap gap-1">
         {TABS.map((t) => (
@@ -95,9 +100,9 @@ export default async function ProductRequestsPage({ searchParams }: PageProps<"/
                     <p className="text-xs text-muted-foreground">{currentPublisher ?? r.publisherName ?? "Sin editorial"}</p>
                   </TableCell>
                   <TableCell>
-                    <p>{r.customerName}</p>
+                    <p>{r.customerName || <span className="text-muted-foreground">Sin nombre</span>}</p>
                     <p className="text-xs text-muted-foreground">
-                      {r.customerEmail} · {r.customerPhone}
+                      {[r.customerEmail, r.customerPhone].filter(Boolean).join(" · ") || "Sin contacto"}
                     </p>
                   </TableCell>
                   <TableCell className="text-sm">
@@ -112,14 +117,16 @@ export default async function ProductRequestsPage({ searchParams }: PageProps<"/
                             {notified.name}
                           </Link>
                         )}
-                        <a
-                          href={requestWhatsappUrl(r, notified?.slug ? { name: notified.name, slug: notified.slug } : null, baseUrl)}
-                          target="_blank"
-                          rel="noopener"
-                          className="block text-primary hover:underline"
-                        >
-                          Avisar por WhatsApp
-                        </a>
+                        {r.customerPhone && (
+                          <a
+                            href={requestWhatsappUrl(r, notified?.slug ? { name: notified.name, slug: notified.slug } : null, baseUrl)}
+                            target="_blank"
+                            rel="noopener"
+                            className="block text-primary hover:underline"
+                          >
+                            Avisar por WhatsApp
+                          </a>
+                        )}
                       </div>
                     ) : (
                       <span className="text-muted-foreground">{r.discardReason ?? "—"}</span>

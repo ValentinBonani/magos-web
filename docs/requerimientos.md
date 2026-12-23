@@ -415,6 +415,10 @@ Para que los clientes pidan productos que no tenemos.
   **WhatsApp** (mensaje ya escrito). Se puede avisar a todo un grupo junto.
 - **Descartar:** con motivo opcional (nota interna); **al cliente no le llega nada**.
   Se puede volver a pendiente.
+- **Cargar desde el panel** (definido 2026-12-23): por ejemplo, alguien que lo pide en
+  el local. Mismos campos, pero **nombre, teléfono y email son opcionales**; sin captcha
+  ni límites. Si se carga el email, le llega la confirmación. Al avisar, a los que no
+  tienen email o teléfono no se les ofrece ese canal.
 
 ### Reposición (definido 2026-12-20)
 Panel → Catálogo → Reposición: qué hay que volver a pedir, por proveedor.

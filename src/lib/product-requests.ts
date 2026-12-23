@@ -24,18 +24,53 @@ export function groupKey(text: string) {
     .trim();
 }
 
-export async function createProductRequest(input: {
-  // Editorial de la lista, o el texto de "Otra" (las dos vacías = sin editorial).
-  publisherId: string | null;
-  otherPublisher: string | null;
-  productName: string;
-  comment: string | null;
-  productId: string | null;
-  customerName: string;
-  customerEmail: string;
-  customerPhone: string;
-  customerIp: string | null;
-}) {
+// "¡Hola Juan!" o "¡Hola!" (los encargos cargados en el panel pueden no tener nombre).
+function hello(name: string) {
+  return name.trim() ? `¡Hola ${escapeHtml(name.trim())}!` : "¡Hola!";
+}
+
+// fromAdmin: cargado desde el panel (por ejemplo, alguien que lo pidió en el local). Ahí
+// el contacto es opcional (vacío = no se cargó) y no se aplican los límites anti-spam;
+// el email de confirmación se manda solo si se cargó un email.
+export async function createProductRequest(
+  input: {
+    // Editorial de la lista, o el texto de "Otra" (las dos vacías = sin editorial).
+    publisherId: string | null;
+    otherPublisher: string | null;
+    productName: string;
+    comment: string | null;
+    productId: string | null;
+    customerName: string;
+    customerEmail: string;
+    customerPhone: string;
+    customerIp: string | null;
+  },
+  { fromAdmin = false }: { fromAdmin?: boolean } = {},
+) {
+  if (!fromAdmin) await checkWebLimits(input);
+  const { publisherId, publisherName } = await resolvePublisher(input.publisherId, input.otherPublisher);
+
+  const [request] = await db
+    .insert(productRequests)
+    .values({
+      publisherId,
+      publisherName,
+      productName: input.productName,
+      comment: input.comment,
+      productId: input.productId,
+      customerName: input.customerName,
+      customerEmail: input.customerEmail ? emailKey(input.customerEmail) : "",
+      customerPhone: input.customerPhone,
+      customerIp: input.customerIp,
+    })
+    .returning();
+
+  if (request.customerEmail) await sendRequestReceivedEmail(request);
+  return request;
+}
+
+// Encargos desde la web: contactos bloqueados y límite por contacto y por IP.
+async function checkWebLimits(input: { customerEmail: string; customerPhone: string; customerIp: string | null }) {
   if (await isBlocked(input.customerEmail, input.customerPhone)) {
     throw new ProductRequestError("No pudimos tomar tu encargo por la web. Escribinos por WhatsApp y lo resolvemos.");
   }
@@ -65,19 +100,21 @@ export async function createProductRequest(input: {
   if (sameContact.length >= MAX_PER_CONTACT || sameIp.length >= MAX_PER_IP) {
     throw new ProductRequestError("Ya recibimos varios encargos tuyos hoy. Si necesitás algo más, escribinos por WhatsApp.");
   }
+}
 
-  // Editorial: la de la lista; si escribió en "Otra" una que ya está en la lista, se
-  // vincula igual (así se agrupa con las demás).
+// Editorial: la de la lista; si escribió en "Otra" una que ya está en la lista, se
+// vincula igual (así se agrupa con las demás).
+async function resolvePublisher(listId: string | null, otherText: string | null) {
   let publisherId: string | null = null;
   let publisherName: string | null = null;
-  const other = input.otherPublisher?.trim() || null;
-  if (input.publisherId || other) {
+  const other = otherText?.trim() || null;
+  if (listId || other) {
     const [found] = await db
       .select({ id: publishers.id, name: publishers.name })
       .from(publishers)
       .where(
-        input.publisherId
-          ? eq(publishers.id, input.publisherId)
+        listId
+          ? eq(publishers.id, listId)
           : eq(sql`lower(${publishers.name})`, other!.toLowerCase()),
       )
       .limit(1);
@@ -88,31 +125,14 @@ export async function createProductRequest(input: {
       publisherName = other;
     }
   }
-
-  const [request] = await db
-    .insert(productRequests)
-    .values({
-      publisherId,
-      publisherName,
-      productName: input.productName,
-      comment: input.comment,
-      productId: input.productId,
-      customerName: input.customerName,
-      customerEmail: emailKey(input.customerEmail),
-      customerPhone: input.customerPhone,
-      customerIp: input.customerIp,
-    })
-    .returning();
-
-  await sendRequestReceivedEmail(request);
-  return request;
+  return { publisherId, publisherName };
 }
 
 // ---------- Emails al cliente ----------
 
 async function sendRequestReceivedEmail(r: ProductRequest) {
   const body =
-    p(`¡Hola ${escapeHtml(r.customerName)}! Recibimos tu encargo de <b>${escapeHtml(r.productName)}</b>${r.publisherName ? ` (${escapeHtml(r.publisherName)})` : ""}.`) +
+    p(`${hello(r.customerName)} Recibimos tu encargo de <b>${escapeHtml(r.productName)}</b>${r.publisherName ? ` (${escapeHtml(r.publisherName)})` : ""}.`) +
     p("Vamos a intentar conseguirlo. Si lo traemos, te avisamos por este email o por WhatsApp.") +
     p(`Cualquier consulta, escribinos por <a href="${whatsappUrl()}">WhatsApp</a>.`);
   await sendEmail({
@@ -129,7 +149,7 @@ function productUrl(slug: string) {
 export async function sendRequestAvailableEmail(r: ProductRequest, product: { name: string; slug: string } | null) {
   const name = product?.name ?? r.productName;
   const body =
-    p(`¡Hola ${escapeHtml(r.customerName)}! Te escribimos porque ya tenemos <b>${escapeHtml(name)}</b>, que nos habías encargado.`) +
+    p(`${hello(r.customerName)} Te escribimos porque ya tenemos <b>${escapeHtml(name)}</b>, que nos habías encargado.`) +
     (product
       ? button(productUrl(product.slug), "Ver el producto") + p("Podés comprarlo en la web o pasar a buscarlo por el local.")
       : p(`Pasá por el local (<b>${escapeHtml(SITE.address)}</b>) o escribinos por <a href="${whatsappUrl()}">WhatsApp</a> para que te lo guardemos.`));

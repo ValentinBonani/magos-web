@@ -302,6 +302,10 @@ Pasos:
   grupo o los tildados. Avisados y Descartados en tabla, con "Volver a pendiente".
 - Prueba automática (lógica, límites, WhatsApp, consulta del panel) OK.
 - ✅ Prueba del dueño en local (2026-12-20): OK. Subido a GitHub (deploy a producción).
+- ✅ Cargar encargos desde el panel ("+ Cargar encargo" en Encargos): contacto opcional
+  (vacío = no se cargó), sin límites anti-spam; email de confirmación solo si hay email.
+  Sin nombre/teléfono/email se muestra "Sin nombre"/"sin contacto" y no se ofrece
+  WhatsApp o email al avisar (2026-12-23). Probado (3 casos). ⬜ Prueba del dueño.
 
 ### Reposición · 🟡 (2026-12-20; requerimientos: "Reposición")
 - ✅ Panel `/admin/reposicion` (Catálogo → Reposición; sin cambios en la base). Cálculo

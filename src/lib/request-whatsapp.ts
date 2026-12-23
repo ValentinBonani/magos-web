@@ -35,7 +35,7 @@ export function requestWhatsappUrl(
 ) {
   const firstName = r.customerName.trim().split(/\s+/)[0];
   const text =
-    `¡Hola ${firstName}! Te escribimos de ${SITE.name}: ya tenemos ${product?.name ?? r.productName}, que nos habías encargado.` +
+    `¡Hola${firstName ? ` ${firstName}` : ""}! Te escribimos de ${SITE.name}: ya tenemos ${product?.name ?? r.productName}, que nos habías encargado.` +
     (product ? ` Lo podés ver acá: ${baseUrl}/producto/${product.slug}` : " Pasá por el local o avisanos y te lo guardamos.");
   return `https://wa.me/${whatsappPhone(r.customerPhone)}?text=${encodeURIComponent(text)}`;
 }

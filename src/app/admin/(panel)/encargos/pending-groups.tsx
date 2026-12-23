@@ -108,14 +108,14 @@ function ProductGroup({
                 checked={selected.includes(r.id)}
                 onChange={() => toggle(r.id)}
                 className="mt-1 accent-primary"
-                aria-label={`Elegir el encargo de ${r.customerName}`}
+                aria-label={`Elegir el encargo de ${r.customerName || "sin nombre"}`}
               />
             )}
             <div className="min-w-0 flex-1">
               <p>
-                <span className="font-medium">{r.customerName}</span>{" "}
+                <span className="font-medium">{r.customerName || "Sin nombre"}</span>{" "}
                 <span className="text-muted-foreground">
-                  · {r.customerEmail} · {r.customerPhone} · {r.createdAt}
+                  · {[r.customerEmail, r.customerPhone].filter(Boolean).join(" · ") || "sin contacto"} · {r.createdAt}
                 </span>
               </p>
               {r.productName.trim() !== label.trim() && <p className="text-muted-foreground">Escribió: “{r.productName}”</p>}
@@ -221,8 +221,9 @@ function NotifyPanel({
 
       <div className="space-y-1">
         <p className="font-medium">Avisar por WhatsApp</p>
+        {!requests.some((r) => r.customerPhone) && <p className="text-muted-foreground">No dejaron teléfono.</p>}
         <ul className="flex flex-wrap gap-2">
-          {requests.map((r) => (
+          {requests.filter((r) => r.customerPhone).map((r) => (
             <li key={r.id}>
               <a
                 href={requestWhatsappUrl(r, linkProduct, baseUrl)}
@@ -231,7 +232,7 @@ function NotifyPanel({
                 className="inline-flex items-center gap-1 rounded-lg border bg-background px-2 py-1 hover:bg-muted"
               >
                 <MessageCircle className="size-3.5" aria-hidden="true" />
-                {r.customerName}
+                {r.customerName || r.customerPhone}
               </a>
             </li>
           ))}
@@ -246,6 +247,12 @@ function NotifyPanel({
       {result.error && <p className="text-destructive">{result.error}</p>}
       {result.ok && result.emailFailed ? (
         <p className="text-destructive">No se pudo mandar el email a {result.emailFailed}. Avisales por WhatsApp.</p>
+      ) : null}
+      {result.ok && result.noEmail ? (
+        <p className="text-amber-700 dark:text-amber-400">
+          {result.noEmail === 1 ? "Uno no tiene email cargado" : `${result.noEmail} no tienen email cargado`}: avisales por
+          WhatsApp o en el local.
+        </p>
       ) : null}
 
       <div className="flex gap-2">
