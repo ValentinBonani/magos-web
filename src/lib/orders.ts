@@ -4,6 +4,7 @@ import { db } from "@/db";
 import {
   consumables,
   orderItems,
+  orderPayments,
   orders,
   products,
   type CounterPaymentMethod,
@@ -33,8 +34,10 @@ import {
   MAX_PENDING_PER_IP,
   MP_RESERVATION_MS,
   PENDING_STATUSES,
+  splitPayment,
   TRANSFER_REMINDER_AFTER_MS,
   TRANSFER_RESERVATION_MS,
+  type PaymentPartInput,
 } from "@/lib/order-rules";
 import { discountFor, getSettings } from "@/lib/settings";
 
@@ -374,14 +377,15 @@ async function priceConsumables(lines: { consumableId: string; quantity: number 
   });
 }
 
-// Venta en el local: descuenta el stock y queda registrada como entregada. Los
-// consumibles no llevan descuento por medio de pago: el % se aplica solo a los productos.
-// `finalTotal`: precio final cargado a mano (redondeo, precio a un amigo); la diferencia
-// con lo calculado queda como ajuste.
+// Venta en el local: descuenta el stock y queda registrada como entregada. Se puede
+// pagar con varios medios (ver splitPayment): cada parte lleva el descuento de su medio,
+// solo sobre los productos (los consumibles no llevan). `finalTotal`: precio final
+// cargado a mano (redondeo, precio a un amigo); la diferencia con lo calculado queda
+// como ajuste y se suma a la última parte.
 export async function createCounterSale(input: {
   lines: CartLine[];
   consumableLines?: { consumableId: string; quantity: number }[];
-  paymentMethod: CounterPaymentMethod;
+  payments: PaymentPartInput[];
   customerName: string | null;
   finalTotal?: number | null;
 }) {
@@ -392,16 +396,32 @@ export async function createCounterSale(input: {
 
   const productsSubtotal = items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
   const extrasSubtotal = extras.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
-  const discountPercent = items.length > 0 ? discountFor(input.paymentMethod, await getSettings()) : 0;
-  const productTotals = computeTotals(productsSubtotal, discountPercent);
-  const computed = productTotals.total + extrasSubtotal;
+  const settings = await getSettings();
+  const percentFor = (m: CounterPaymentMethod) => (items.length > 0 ? discountFor(m, settings) : 0);
+  const base = splitPayment(productsSubtotal, extrasSubtotal, input.payments, percentFor);
+  if ("error" in base) throw new OrderError(base.error);
+  const computed = base.computed;
   const finalTotal = input.finalTotal ?? computed;
   if (finalTotal < 0 || finalTotal > MAX_FINAL_TOTAL_FACTOR * Math.max(computed, 1)) {
     throw new OrderError(`El precio final no puede ser negativo ni más de ${MAX_FINAL_TOTAL_FACTOR} veces lo calculado.`);
   }
+  const split = splitPayment(productsSubtotal, extrasSubtotal, input.payments, percentFor, finalTotal - computed);
+  if ("error" in split) throw new OrderError(split.error);
+
+  // El medio "principal" del pedido (listados viejos, filtros): el de la parte más grande.
+  const main = split.parts.reduce((a, b) => (b.amount > a.amount ? b : a));
   const totals = {
-    ...productTotals,
     subtotal: productsSubtotal + extrasSubtotal,
+    // Con un solo medio, su %; con varios, el % efectivo sobre los productos (referencia:
+    // el detalle muestra cada parte).
+    discountPercent:
+      split.parts.length === 1
+        ? split.parts[0].discountPercent
+        : productsSubtotal > 0
+          ? Math.round((100 * split.discountAmount) / productsSubtotal)
+          : 0,
+    discountAmount: split.discountAmount,
+    shippingCost: 0,
     adjustment: finalTotal - computed,
     total: finalTotal,
   };
@@ -415,7 +435,7 @@ export async function createCounterSale(input: {
         channel: "mostrador",
         status: "entregado",
         paidAt: new Date(),
-        paymentMethod: input.paymentMethod,
+        paymentMethod: main.method,
         deliveryMethod: "retiro",
         customerName: input.customerName || "Mostrador",
         customerEmail: "",
@@ -426,6 +446,7 @@ export async function createCounterSale(input: {
       })
       .returning();
     await tx.insert(orderItems).values([...items, ...extras].map((i) => ({ ...i, orderId: created.id })));
+    await tx.insert(orderPayments).values(split.parts.map((p) => ({ ...p, orderId: created.id })));
     return created;
   });
 }

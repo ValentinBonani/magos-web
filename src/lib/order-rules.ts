@@ -1,4 +1,4 @@
-import type { OrderStatus, PaymentMethod } from "@/db/schema";
+import type { CounterPaymentMethod, OrderStatus, PaymentMethod } from "@/db/schema";
 
 // Reglas de negocio de los pedidos (ver docs/requerimientos.md).
 
@@ -59,6 +59,61 @@ export const NEEDS_ATTENTION: OrderStatus[] = [
 export function computeTotals(subtotal: number, discountPercent: number, shippingCost = 0) {
   const discountAmount = Math.round((subtotal * discountPercent) / 100);
   return { subtotal, discountPercent, discountAmount, shippingCost, total: subtotal - discountAmount + shippingCost };
+}
+
+// ---------- Pago con varios medios (mostrador) ----------
+
+export type PaymentPartInput = { method: CounterPaymentMethod; amount: number | null };
+export type PaymentPart = { method: CounterPaymentMethod; amount: number; discountPercent: number; discountAmount: number };
+
+// Reparte una venta del mostrador entre medios de pago. Todas las partes menos la última
+// traen lo que se paga con ese medio; la última paga "el resto". Cada parte lleva el
+// descuento de su medio, aplicado solo a la porción de productos (los consumibles no
+// llevan): con productos P y consumibles E, el descuento efectivo de un medio con p% es
+// p% × P / (P + E). Cada parte cubre un monto de lista (lo pagado + su descuento); el
+// resto de la lista lo paga la última parte, con el suyo. `adjustment` (precio final
+// cargado a mano) se suma a la última parte. Devuelve un error en texto si no cierra.
+export function splitPayment(
+  productsSubtotal: number,
+  extrasSubtotal: number,
+  parts: PaymentPartInput[],
+  percentFor: (method: CounterPaymentMethod) => number,
+  adjustment = 0,
+): { parts: PaymentPart[]; discountAmount: number; computed: number; total: number } | { error: string } {
+  if (parts.length === 0) return { error: "Elegí el medio de pago." };
+  if (new Set(parts.map((p) => p.method)).size !== parts.length) return { error: "Hay un medio de pago repetido." };
+  const list = productsSubtotal + extrasSubtotal;
+  const share = list > 0 ? productsSubtotal / list : 0;
+
+  const result: PaymentPart[] = [];
+  let covered = 0;
+  for (const part of parts.slice(0, -1)) {
+    if (part.amount === null || !Number.isInteger(part.amount) || part.amount <= 0) {
+      return { error: `Poné cuánto se paga con ${COUNTER_PAYMENT_LABELS[part.method].toLowerCase()}.` };
+    }
+    const percent = percentFor(part.method);
+    const rate = (percent / 100) * share;
+    const discountAmount = Math.round((part.amount * rate) / (1 - rate));
+    covered += part.amount + discountAmount;
+    result.push({ method: part.method, amount: part.amount, discountPercent: percent, discountAmount });
+  }
+  const rest = list - covered;
+  if (rest < 0) return { error: "Lo cargado en los primeros medios supera el total." };
+
+  const last = parts.at(-1)!;
+  const percent = percentFor(last.method);
+  const discountAmount = Math.round(rest * (percent / 100) * share);
+  result.push({ method: last.method, amount: rest - discountAmount, discountPercent: percent, discountAmount });
+
+  const totalDiscount = result.reduce((s, p) => s + p.discountAmount, 0);
+  const computed = list - totalDiscount;
+  result[result.length - 1].amount += adjustment;
+  if (result[result.length - 1].amount < 0) {
+    return { error: "Con ese precio final, lo cargado en los primeros medios supera lo que hay que cobrar." };
+  }
+  // Una parte en $0 al final (los primeros medios cubrieron todo): no se guarda.
+  const kept = result.length > 1 && result.at(-1)!.amount === 0 && result.at(-1)!.discountAmount === 0 ? result.slice(0, -1) : result;
+  return { parts: kept, discountAmount: totalDiscount, computed, total: computed + adjustment };
 }
 
 const dateTimeFormatter = new Intl.DateTimeFormat("es-AR", {

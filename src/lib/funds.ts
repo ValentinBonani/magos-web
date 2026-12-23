@@ -5,6 +5,7 @@ import {
   cashShifts,
   fundAccounts,
   fundMovements,
+  orderPayments,
   orders,
   sessionPayments,
   tableSessions,
@@ -69,7 +70,8 @@ export type LedgerEntry = {
 async function bankCollectionsByDay(from: Date) {
   const day = (col: typeof orders.paidAt | typeof sessionPayments.createdAt) =>
     sql<string>`to_char(${col} at time zone ${TIME_ZONE}, 'YYYY-MM-DD')`;
-  const [fromOrders, fromTables] = await Promise.all([
+  const [fromWeb, fromCounter, fromTables] = await Promise.all([
+    // Pedidos web cobrados (un solo medio).
     db
       .select({
         day: day(orders.paidAt),
@@ -80,15 +82,32 @@ async function bankCollectionsByDay(from: Date) {
       .from(orders)
       .where(
         and(
+          eq(orders.channel, "web"),
           ne(orders.paymentMethod, "efectivo"),
           gte(orders.paidAt, from),
-          or(
-            eq(orders.status, "entregado"),
-            and(eq(orders.channel, "web"), inArray(orders.status, ["pagado", "listo_para_retirar"])),
-          ),
+          inArray(orders.status, ["pagado", "listo_para_retirar", "entregado"]),
         ),
       )
       .groupBy(sql`1`, orders.paymentMethod),
+    // Ventas del mostrador: las partes que no se pagaron en efectivo.
+    db
+      .select({
+        day: day(orders.paidAt),
+        method: orderPayments.method,
+        amount: sql<number>`sum(${orderPayments.amount})::int`,
+        last: sql<Date>`max(${orders.paidAt})`,
+      })
+      .from(orderPayments)
+      .innerJoin(orders, eq(orders.id, orderPayments.orderId))
+      .where(
+        and(
+          eq(orders.channel, "mostrador"),
+          eq(orders.status, "entregado"),
+          ne(orderPayments.method, "efectivo"),
+          gte(orders.paidAt, from),
+        ),
+      )
+      .groupBy(sql`1`, orderPayments.method),
     db
       .select({
         day: day(sessionPayments.createdAt),
@@ -105,7 +124,7 @@ async function bankCollectionsByDay(from: Date) {
   ]);
 
   const byDay = new Map<string, { at: Date; total: number; byMethod: Record<string, number> }>();
-  for (const r of [...fromOrders, ...fromTables]) {
+  for (const r of [...fromWeb, ...fromCounter, ...fromTables]) {
     const last = new Date(r.last);
     const entry = byDay.get(r.day) ?? { at: last, total: 0, byMethod: {} };
     if (last > entry.at) entry.at = last;

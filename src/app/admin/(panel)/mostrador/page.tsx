@@ -1,7 +1,15 @@
 import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import Link from "next/link";
 import { db } from "@/db";
-import { consumables, orders, products, sessionPayments, tableSessions, type PaymentMethod } from "@/db/schema";
+import {
+  consumables,
+  orderPayments,
+  orders,
+  products,
+  sessionPayments,
+  tableSessions,
+  type PaymentMethod,
+} from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
 import { COUNTER_PAYMENT_LABELS, formatDateTime } from "@/lib/order-rules";
@@ -42,9 +50,21 @@ export default async function CounterPage() {
         .where(inArray(sessionPayments.sessionId, tablesToday.map((t) => t.id)))
     : [];
 
+  // Cómo se cobró cada venta (puede haber varios medios).
+  const payments = today.length
+    ? await db
+        .select({ orderId: orderPayments.orderId, method: orderPayments.method, amount: orderPayments.amount })
+        .from(orderPayments)
+        .where(inArray(orderPayments.orderId, today.map((o) => o.id)))
+    : [];
+  const methodsOf = (o: (typeof today)[number]) => {
+    const own = payments.filter((p) => p.orderId === o.id);
+    return own.length ? own : [{ orderId: o.id, method: o.paymentMethod, amount: o.total }];
+  };
+
   const sold = today.filter((o) => o.status === "entregado");
   const byMethod = new Map<PaymentMethod, number>();
-  for (const o of sold) byMethod.set(o.paymentMethod, (byMethod.get(o.paymentMethod) ?? 0) + o.total);
+  for (const o of sold) for (const p of methodsOf(o)) byMethod.set(p.method, (byMethod.get(p.method) ?? 0) + p.amount);
   const totalToday = sold.reduce((sum, o) => sum + o.total, 0);
 
   const tablesByMethod = new Map<PaymentMethod, number>();
@@ -84,7 +104,13 @@ export default async function CounterPage() {
                 <Link href={`/admin/pedidos/${o.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 hover:bg-muted/50">
                   <span className="font-medium">#{o.number}</span>
                   <span className="text-muted-foreground">{formatDateTime(o.createdAt)}</span>
-                  <span>{COUNTER_PAYMENT_LABELS[o.paymentMethod]}</span>
+                  <span>
+                    {methodsOf(o).length === 1
+                      ? COUNTER_PAYMENT_LABELS[o.paymentMethod]
+                      : methodsOf(o)
+                          .map((p) => `${COUNTER_PAYMENT_LABELS[p.method]} ${formatPrice(p.amount)}`)
+                          .join(" + ")}
+                  </span>
                   {o.customerName !== "Mostrador" && <span className="text-muted-foreground">{o.customerName}</span>}
                   {o.status === "entregado" && (
                     <span className={o.invoiceNumber ? "text-muted-foreground" : "text-amber-700 dark:text-amber-400"}>

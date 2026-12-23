@@ -1,9 +1,9 @@
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
-import { orders } from "@/db/schema";
+import { orderPayments, orders } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
 import { isBlocked } from "@/lib/contacts";
@@ -30,10 +30,13 @@ export default async function OrderDetailPage({ params }: PageProps<"/admin/pedi
   const [order] = await db.select().from(orders).where(eq(orders.id, id)).limit(1);
   if (!order) notFound();
   const isCounterSale = order.channel === "mostrador";
-  const [items, blocked] = await Promise.all([
+  const [items, blocked, payments] = await Promise.all([
     getOrderItems(order.id),
     isCounterSale ? false : isBlocked(order.customerEmail, order.customerPhone),
+    db.select().from(orderPayments).where(eq(orderPayments.orderId, order.id)).orderBy(asc(orderPayments.method)),
   ]);
+  // Venta del mostrador pagada con varios medios: cada parte con su descuento.
+  const splitPayments = payments.length > 1 ? payments : null;
   const paymentLabels = isCounterSale ? COUNTER_PAYMENT_LABELS : PAYMENT_LABELS;
 
   // Link temporal (10 min) al comprobante, que está en un bucket privado.
@@ -112,12 +115,23 @@ export default async function OrderDetailPage({ params }: PageProps<"/admin/pedi
                 <span>Subtotal</span>
                 <span>{formatPrice(order.subtotal)}</span>
               </div>
-              {order.discountAmount > 0 && (
-                <div className="flex justify-between text-muted-foreground">
-                  <span>Descuento {order.discountPercent}%</span>
-                  <span>− {formatPrice(order.discountAmount)}</span>
-                </div>
-              )}
+              {splitPayments
+                ? splitPayments
+                    .filter((p) => p.discountAmount > 0)
+                    .map((p) => (
+                      <div key={p.id} className="flex justify-between text-muted-foreground">
+                        <span>
+                          Descuento {COUNTER_PAYMENT_LABELS[p.method].toLowerCase()} {p.discountPercent}%
+                        </span>
+                        <span>− {formatPrice(p.discountAmount)}</span>
+                      </div>
+                    ))
+                : order.discountAmount > 0 && (
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Descuento {order.discountPercent}%</span>
+                      <span>− {formatPrice(order.discountAmount)}</span>
+                    </div>
+                  )}
               {order.adjustment !== 0 && (
                 <div className="flex justify-between text-muted-foreground">
                   <span>Ajuste del precio final (cargado a mano)</span>
@@ -171,7 +185,17 @@ export default async function OrderDetailPage({ params }: PageProps<"/admin/pedi
             </div>
             <div>
               <dt className="text-muted-foreground">Pago</dt>
-              <dd>{paymentLabels[order.paymentMethod]}</dd>
+              {splitPayments ? (
+                <dd>
+                  {splitPayments.map((p) => (
+                    <p key={p.id}>
+                      {COUNTER_PAYMENT_LABELS[p.method]} {formatPrice(p.amount)}
+                    </p>
+                  ))}
+                </dd>
+              ) : (
+                <dd>{paymentLabels[order.paymentMethod]}</dd>
+              )}
             </div>
             <div>
               <dt className="text-muted-foreground">{isCounterSale ? "Canal" : "Entrega"}</dt>

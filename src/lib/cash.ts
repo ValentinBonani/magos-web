@@ -4,6 +4,7 @@ import {
   cashMovements,
   cashShifts,
   fundAccounts,
+  orderPayments,
   orders,
   sessionPayments,
   tableSessions,
@@ -14,7 +15,8 @@ import {
 // Caja del local: turnos de apertura y cierre. Lo que "debería haber" se calcula con los
 // cobros del local en la ventana del turno (desde que se abrió hasta que se cerró, o
 // hasta ahora si sigue abierto):
-// - ventas del Mostrador (no anuladas), por la hora en que se registraron;
+// - ventas del Mostrador (no anuladas), por la hora en que se registraron (cada medio de
+//   pago por separado);
 // - pagos de las mesas (de mesas no anuladas), por la hora en que se cargaron;
 // - pedidos web en efectivo, por la hora en que se entregaron (ahí se cobran);
 // más la apertura y los ingresos, menos los retiros.
@@ -31,9 +33,11 @@ export type CashEvent = { at: Date; source: CashSource; method: PaymentMethod; a
 
 export async function cashEvents(from: Date, to: Date): Promise<CashEvent[]> {
   const [counter, web, tables] = await Promise.all([
+    // Ventas del mostrador: una parte por medio de pago (se pueden pagar con varios).
     db
-      .select({ id: orders.id, number: orders.number, at: orders.paidAt, method: orders.paymentMethod, amount: orders.total })
-      .from(orders)
+      .select({ id: orders.id, number: orders.number, at: orders.paidAt, method: orderPayments.method, amount: orderPayments.amount })
+      .from(orderPayments)
+      .innerJoin(orders, eq(orders.id, orderPayments.orderId))
       .where(and(eq(orders.channel, "mostrador"), eq(orders.status, "entregado"), gte(orders.paidAt, from), lt(orders.paidAt, to))),
     db
       .select({ id: orders.id, number: orders.number, at: orders.paidAt, method: orders.paymentMethod, amount: orders.total })

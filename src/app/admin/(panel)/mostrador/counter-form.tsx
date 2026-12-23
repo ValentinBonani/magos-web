@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { COUNTER_PAYMENT_METHODS, type CounterPaymentMethod } from "@/db/schema";
 import { formatPrice } from "@/lib/format";
-import { computeTotals, COUNTER_PAYMENT_LABELS } from "@/lib/order-rules";
+import { COUNTER_PAYMENT_LABELS, splitPayment } from "@/lib/order-rules";
 import { cn } from "@/lib/utils";
 import { registerSale, type SaleResult } from "./actions";
 
@@ -45,7 +45,11 @@ export function CounterForm({
 }) {
   const [query, setQuery] = useState("");
   const [ticket, setTicket] = useState<{ key: string; quantity: number }[]>([]);
-  const [method, setMethod] = useState<CounterPaymentMethod | null>(null);
+  // Medios de pago elegidos, en orden. Con varios ("dividir el pago"), todos llevan monto
+  // menos el último, que paga el resto.
+  const [methods, setMethods] = useState<CounterPaymentMethod[]>([]);
+  const [splitMode, setSplitMode] = useState(false);
+  const [amounts, setAmounts] = useState<Partial<Record<CounterPaymentMethod, string>>>({});
   // Precio final editado a mano (null = el calculado). Se descarta al cambiar el ticket
   // o el medio de pago, para no cobrar un monto viejo.
   const [finalInput, setFinalInput] = useState<string | null>(null);
@@ -90,36 +94,50 @@ export function CounterForm({
   const lineTotal = (l: { key: string; quantity: number }) => (byKey.get(l.key)?.price ?? 0) * l.quantity;
   const productLines = ticket.filter((l) => byKey.get(l.key)?.kind === "producto");
   const consumableLines = ticket.filter((l) => byKey.get(l.key)?.kind === "consumible");
-  const percent = method === "efectivo" ? cashDiscount : method === "transferencia" ? transferDiscount : 0;
+  const subtotalOf = (lines: typeof ticket) => lines.reduce((sum, l) => sum + lineTotal(l), 0);
+  const productsSubtotal = subtotalOf(productLines);
+  const extras = subtotalOf(consumableLines);
+  const subtotal = productsSubtotal + extras;
   // El descuento se aplica solo a los productos (los consumibles no llevan).
-  const productTotals = computeTotals(productLines.reduce((sum, l) => sum + lineTotal(l), 0), percent);
-  const extras = consumableLines.reduce((sum, l) => sum + lineTotal(l), 0);
-  const totals = {
-    subtotal: productTotals.subtotal + extras,
-    discountPercent: productTotals.discountPercent,
-    discountAmount: productTotals.discountAmount,
-    total: productTotals.total + extras,
-  };
+  const percentFor = (m: CounterPaymentMethod) =>
+    productLines.length === 0 ? 0 : m === "efectivo" ? cashDiscount : m === "transferencia" ? transferDiscount : 0;
+  const parseAmount = (v: string | undefined) => (v && v.replace(/\D/g, "") !== "" ? Number(v.replace(/\D/g, "")) : null);
+  const parts = methods.map((m, i) => ({ method: m, amount: i < methods.length - 1 ? parseAmount(amounts[m]) : null }));
+  const base = methods.length > 0 ? splitPayment(productsSubtotal, extras, parts, percentFor) : null;
+  const computed = base && !("error" in base) ? base.computed : subtotal;
   const finalTotal = finalInput === null ? null : Number(finalInput.replace(/\D/g, "") || 0);
-  const adjustment = finalTotal === null ? 0 : finalTotal - totals.total;
-  const toCharge = finalTotal ?? totals.total;
+  const adjustment = finalTotal === null ? 0 : finalTotal - computed;
+  const split = base && !("error" in base) ? splitPayment(productsSubtotal, extras, parts, percentFor, adjustment) : base;
+  const splitError = split && "error" in split ? split.error : null;
+  const charged = split && !("error" in split) ? split.parts : [];
+  const toCharge = finalTotal ?? computed;
   // Campo de precio final vacío: no se puede registrar (sería una venta en $0).
   const finalMissing = finalInput !== null && finalInput.replace(/\D/g, "") === "";
+  const ready = methods.length > 0 && ticket.length > 0 && !finalMissing && !splitError;
+
+  function chooseMethod(m: CounterPaymentMethod) {
+    setFinalInput(null);
+    setResult({});
+    if (!splitMode) setMethods([m]);
+    else setMethods((current) => (current.includes(m) ? current.filter((x) => x !== m) : [...current, m]));
+  }
 
   function submit() {
-    if (!method || ticket.length === 0 || finalMissing) return;
+    if (!ready) return;
     startTransition(async () => {
       const r = await registerSale({
         lines: productLines.map((l) => ({ productId: byKey.get(l.key)!.id, quantity: l.quantity })),
         consumableLines: consumableLines.map((l) => ({ consumableId: byKey.get(l.key)!.id, quantity: l.quantity })),
-        paymentMethod: method,
+        payments: parts,
         customerName,
         finalTotal,
       });
       setResult(r);
       if (r.sale) {
         setTicket([]);
-        setMethod(null);
+        setMethods([]);
+        setSplitMode(false);
+        setAmounts({});
         setFinalInput(null);
         setCustomerName("");
         searchRef.current?.focus();
@@ -226,29 +244,92 @@ export function CounterForm({
 
       <aside className="h-fit space-y-4 rounded-xl border p-4">
         <div className="space-y-2">
-          <p className="text-sm font-medium">Medio de pago</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-medium">Medio de pago</p>
+            <button
+              type="button"
+              onClick={() => {
+                setSplitMode(!splitMode);
+                setMethods((current) => current.slice(0, 1));
+                setFinalInput(null);
+              }}
+              className="text-xs text-primary hover:underline"
+            >
+              {splitMode ? "Un solo medio" : "Pagar con varios medios"}
+            </button>
+          </div>
           <div className="grid gap-2">
             {COUNTER_PAYMENT_METHODS.map((m) => {
               const off = m === "efectivo" ? cashDiscount : m === "transferencia" ? transferDiscount : 0;
+              const position = methods.indexOf(m);
+              const selected = position >= 0;
+              const isRest = splitMode && selected && position === methods.length - 1 && methods.length > 1;
               return (
-                <button
+                <div
                   key={m}
-                  type="button"
-                  onClick={() => {
-                    setMethod(m);
-                    setFinalInput(null);
-                  }}
                   className={cn(
-                    "flex items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors",
-                    method === m ? "border-primary bg-primary/10 font-medium" : "hover:bg-muted/50",
+                    "rounded-lg border text-sm transition-colors",
+                    selected ? "border-primary bg-primary/10" : "hover:bg-muted/50",
                   )}
                 >
-                  <span>{COUNTER_PAYMENT_LABELS[m]}</span>
-                  {off > 0 && <span className="text-xs text-muted-foreground">−{off}%</span>}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => chooseMethod(m)}
+                    className={cn("flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left", selected && "font-medium")}
+                  >
+                    <span className="flex items-center gap-2">
+                      {splitMode && (
+                        <span
+                          className={cn(
+                            "flex size-4 items-center justify-center rounded border text-[10px]",
+                            selected && "border-primary bg-primary text-primary-foreground",
+                          )}
+                          aria-hidden="true"
+                        >
+                          {selected ? position + 1 : ""}
+                        </span>
+                      )}
+                      {COUNTER_PAYMENT_LABELS[m]}
+                    </span>
+                    {off > 0 && <span className="text-xs font-normal text-muted-foreground">−{off}%</span>}
+                  </button>
+                  {splitMode && selected && methods.length > 1 && (
+                    <div className="flex items-center gap-1 px-3 pb-2.5">
+                      {isRest ? (
+                        <p className="text-xs text-muted-foreground">
+                          El resto:{" "}
+                          <span className="font-medium text-foreground">
+                            {formatPrice(charged.find((p) => p.method === m)?.amount ?? 0)}
+                          </span>
+                        </p>
+                      ) : (
+                        <>
+                          <span className="text-muted-foreground">$</span>
+                          <Input
+                            value={amounts[m] ?? ""}
+                            onChange={(e) => {
+                              setAmounts((current) => ({ ...current, [m]: e.target.value }));
+                              setFinalInput(null);
+                            }}
+                            inputMode="numeric"
+                            placeholder="Cuánto paga con este medio"
+                            aria-label={`Monto en ${COUNTER_PAYMENT_LABELS[m].toLowerCase()}`}
+                            className="h-8 bg-background"
+                          />
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
+          {splitMode && (
+            <p className="text-xs text-muted-foreground">
+              Elegí los medios en orden: en todos ponés cuánto paga, menos en el último, que se calcula solo. Cada parte
+              lleva el descuento de su medio.
+            </p>
+          )}
         </div>
 
         <Input
@@ -261,19 +342,22 @@ export function CounterForm({
         <div className="space-y-1 border-t pt-3 text-sm">
           <div className="flex justify-between">
             <span>Subtotal</span>
-            <span>{formatPrice(totals.subtotal)}</span>
+            <span>{formatPrice(subtotal)}</span>
           </div>
-          {totals.discountAmount > 0 && (
-            <div className="flex justify-between text-green-700 dark:text-green-400">
-              <span>
-                Descuento {totals.discountPercent}%{consumableLines.length > 0 && " (productos)"}
-              </span>
-              <span>− {formatPrice(totals.discountAmount)}</span>
-            </div>
-          )}
+          {charged
+            .filter((p) => p.discountAmount > 0)
+            .map((p) => (
+              <div key={p.method} className="flex justify-between text-green-700 dark:text-green-400">
+                <span>
+                  Descuento{charged.length > 1 && ` ${COUNTER_PAYMENT_LABELS[p.method].toLowerCase()}`} {p.discountPercent}%
+                  {consumableLines.length > 0 && " (productos)"}
+                </span>
+                <span>− {formatPrice(p.discountAmount)}</span>
+              </div>
+            ))}
           {adjustment !== 0 && (
             <div className="flex justify-between text-muted-foreground">
-              <span>Calculado {formatPrice(totals.total)}</span>
+              <span>Calculado {formatPrice(computed)}</span>
               <span>
                 {adjustment < 0 ? "−" : "+"} {formatPrice(Math.abs(adjustment))}
               </span>
@@ -281,11 +365,11 @@ export function CounterForm({
           )}
           <div className="flex items-center justify-between gap-2 pt-1 text-lg font-semibold">
             <span>A cobrar</span>
-            {method && ticket.length > 0 ? (
+            {methods.length > 0 && ticket.length > 0 ? (
               <div className="flex w-36 items-center gap-1">
                 <span>$</span>
                 <Input
-                  value={finalInput ?? String(totals.total)}
+                  value={finalInput ?? String(computed)}
                   onChange={(e) => setFinalInput(e.target.value)}
                   onFocus={(e) => e.target.select()}
                   inputMode="numeric"
@@ -294,10 +378,21 @@ export function CounterForm({
                 />
               </div>
             ) : (
-              <span>{formatPrice(totals.total)}</span>
+              <span>{formatPrice(computed)}</span>
             )}
           </div>
-          {method && ticket.length > 0 && (
+          {charged.length > 1 && (
+            <ul className="space-y-0.5 pt-1 text-muted-foreground">
+              {charged.map((p) => (
+                <li key={p.method} className="flex justify-between">
+                  <span>{COUNTER_PAYMENT_LABELS[p.method]}</span>
+                  <span>{formatPrice(p.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {splitError && ticket.length > 0 && <p className="text-xs text-destructive">{splitError}</p>}
+          {methods.length > 0 && ticket.length > 0 && (
             <p className="text-xs text-muted-foreground">
               {adjustment === 0 ? (
                 "Podés cambiar el precio final (redondeo, precio especial)."
@@ -310,8 +405,16 @@ export function CounterForm({
           )}
         </div>
 
-        <Button size="lg" className="w-full" disabled={pending || !method || ticket.length === 0 || finalMissing} onClick={submit}>
-          {pending ? "Registrando…" : !method && ticket.length > 0 ? "Elegí el medio de pago" : finalMissing ? "Poné el precio final" : `Registrar venta · ${formatPrice(toCharge)}`}
+        <Button size="lg" className="w-full" disabled={pending || !ready} onClick={submit}>
+          {pending
+            ? "Registrando…"
+            : methods.length === 0 && ticket.length > 0
+              ? "Elegí el medio de pago"
+              : finalMissing
+                ? "Poné el precio final"
+                : splitError && ticket.length > 0
+                  ? "Revisá los montos"
+                  : `Registrar venta · ${formatPrice(toCharge)}`}
         </Button>
 
         {result.error && <p className="text-sm text-destructive">{result.error}</p>}

@@ -209,9 +209,13 @@ export async function salesSummary(from: string, to: string): Promise<Summary> {
   };
 }
 
-// Lo cobrado por un renglón: los productos llevan el descuento del pedido; los
-// consumibles, no.
-const itemCharged = sql`round(${orderItems.unitPrice} * ${orderItems.quantity} * (100 - case when ${orderItems.isConsumable} then 0 else ${orders.discountPercent} end) / 100.0)`;
+// Lo cobrado por un renglón: los consumibles, su precio; los productos, su precio menos
+// su parte del descuento del pedido (repartido según lo que pesa cada producto: con
+// varios medios de pago no hay un solo %).
+const itemCharged = sql`case when ${orderItems.isConsumable} then ${orderItems.unitPrice} * ${orderItems.quantity}
+  else round(${orderItems.unitPrice} * ${orderItems.quantity} * (1 - ${orders.discountAmount}::numeric / nullif((
+    select sum(x.unit_price * x.quantity) from order_items x where x.order_id = ${orders.id} and not x.is_consumable
+  ), 0))) end`;
 
 // Ganancia = lo cobrado por cada renglón (con el descuento del pedido) menos el precio
 // de adquisición que tenía el producto al venderse. Los renglones sin costo (productos

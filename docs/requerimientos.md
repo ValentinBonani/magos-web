@@ -203,6 +203,15 @@ el cliente paga). Medidas:
   - Implementado (Etapa 5): cliente opcional; la venta queda "Vendido" y se puede
     anular (devuelve el stock). Resumen de ventas del día por medio de pago (sirve
     para facturar a mano al final del día).
+- **Pago con varios medios en el mostrador (definido 2026-12-23):** una venta se puede
+  pagar combinando efectivo, transferencia y tarjeta (de a dos o los tres). Se carga a
+  mano lo que se paga con cada medio salvo el último, que se calcula solo ("el resto").
+  **Cada parte lleva el descuento de su medio** (ej.: $8.500 en efectivo equivalen a
+  $10.000 de lista con 15%; el resto de la lista va por transferencia con 10%). Los
+  consumibles siguen sin descuento: el de cada parte se aplica solo a la porción de
+  productos. Si se cambia el precio final a mano, la diferencia va a la parte que se
+  calcula sola. En la caja cuenta solo la parte en efectivo; en Cuentas, el resto va al
+  banco; el resumen del día lo separa por medio.
 - **Notificación de pedidos nuevos al admin:** por **email** y visibles en el panel.
   (Sin WhatsApp automático.)
 - **Importar/exportar catálogo (definido 2026-10-21):** exportar a Excel, importar para

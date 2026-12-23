@@ -265,6 +265,29 @@ export const orderItems = pgTable(
   ],
 ).enableRLS();
 
+// Cómo se cobró una venta del mostrador: una fila por medio (puede pagarse con varios).
+// Cada parte lleva el descuento de su medio sobre la porción de productos. Las ventas
+// web no tienen filas acá (se cobran con un solo medio: orders.paymentMethod).
+export const orderPayments = pgTable(
+  "order_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    method: paymentMethodEnum("method").notNull(),
+    // Lo cobrado con este medio (con su descuento y, en la última parte, el ajuste).
+    amount: integer("amount").notNull(),
+    discountPercent: integer("discount_percent").notNull().default(0),
+    discountAmount: integer("discount_amount").notNull().default(0),
+  },
+  (t) => [
+    index("order_payments_order_idx").on(t.orderId),
+    uniqueIndex("order_payments_order_method_idx").on(t.orderId, t.method),
+    check("order_payments_amounts", sql`${t.amount} >= 0 and ${t.discountAmount} >= 0`),
+  ],
+).enableRLS();
+
 // ---------- Configuración (una sola fila, id = 1) ----------
 
 export const settings = pgTable(

@@ -333,6 +333,21 @@ Pasos:
   detalle del turno y en el historial.
 - Prueba automática (19 casos) OK. ⬜ Cargar los saldos reales. ⬜ Prueba del dueño.
 
+### Pago con varios medios en el mostrador · 🟡 en curso (2026-12-23)
+- ✅ Migración `0025_pago_dividido` (aplicada): tabla `order_payments` (una fila por
+  medio, con su monto y descuento) para las ventas del mostrador; las existentes se
+  cargaron con su único medio. `orders.payment_method` queda como el medio principal
+  (la parte más grande).
+- ✅ `splitPayment` (`src/lib/order-rules.ts`, lo usan el formulario y el servidor): cada
+  parte lleva el descuento de su medio sobre la porción de productos; la última paga el
+  resto y se lleva el ajuste del precio final.
+- ✅ Mostrador: "Pagar con varios medios" (se eligen en orden, monto en todos menos el
+  último). Caja (solo la parte en efectivo), Cuentas (el resto al banco), resumen del
+  día, Pedidos (lista y detalle con cada parte) y estadísticas (el descuento se reparte
+  entre los productos por monto, ya no por %).
+- Prueba automática (10 casos) OK. ⬜ Prueba del dueño. ⬜ Al publicar: volver a correr
+  la carga de `0025` para las ventas registradas entre la migración y el deploy.
+
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).
 - Eventos (próximos arriba, pasados abajo).

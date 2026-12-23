@@ -10,7 +10,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { db } from "@/db";
-import { orders, type Channel, type OrderStatus } from "@/db/schema";
+import { orderPayments, orders, type Channel, type OrderStatus } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
 import { COUNTER_PAYMENT_LABELS, formatDateTime, NEEDS_ATTENTION, PAYMENT_LABELS } from "@/lib/order-rules";
@@ -52,6 +52,18 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ped
     )
     .orderBy(desc(orders.createdAt))
     .limit(200);
+  // Ventas del mostrador pagadas con varios medios: "Efectivo + Transferencia".
+  const counterIds = rows.filter((o) => o.channel === "mostrador").map((o) => o.id);
+  const payments = counterIds.length
+    ? await db
+        .select({ orderId: orderPayments.orderId, method: orderPayments.method })
+        .from(orderPayments)
+        .where(inArray(orderPayments.orderId, counterIds))
+    : [];
+  const counterMethods = (id: string, fallback: (typeof rows)[number]["paymentMethod"]) => {
+    const own = payments.filter((p) => p.orderId === id);
+    return (own.length ? own.map((p) => p.method) : [fallback]).map((m) => COUNTER_PAYMENT_LABELS[m]).join(" + ");
+  };
 
   return (
     <div className="space-y-4">
@@ -111,7 +123,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ped
                   <TableCell className="text-muted-foreground">{formatDateTime(o.createdAt)}</TableCell>
                   <TableCell>{o.customerName}</TableCell>
                   <TableCell className="text-muted-foreground">
-                    {o.channel === "mostrador" ? `Mostrador · ${COUNTER_PAYMENT_LABELS[o.paymentMethod]}` : PAYMENT_LABELS[o.paymentMethod]}
+                    {o.channel === "mostrador" ? `Mostrador · ${counterMethods(o.id, o.paymentMethod)}` : PAYMENT_LABELS[o.paymentMethod]}
                   </TableCell>
                   <TableCell className="text-muted-foreground">{o.invoiceNumber ?? "—"}</TableCell>
                   <TableCell className="text-right">{formatPrice(o.total)}</TableCell>

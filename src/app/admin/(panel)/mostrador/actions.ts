@@ -15,7 +15,16 @@ const schema = z
       .array(z.object({ consumableId: z.uuid(), quantity: z.number().int().min(1).max(999) }))
       .max(100)
       .default([]),
-    paymentMethod: z.enum(COUNTER_PAYMENT_METHODS, { error: "Elegí el medio de pago." }),
+    // Medios de pago en orden: todos traen el monto menos el último ("el resto").
+    payments: z
+      .array(
+        z.object({
+          method: z.enum(COUNTER_PAYMENT_METHODS, { error: "Elegí el medio de pago." }),
+          amount: z.number().int().min(1, "Los montos tienen que ser mayores a 0.").max(100_000_000).nullable(),
+        }),
+      )
+      .min(1, "Elegí el medio de pago.")
+      .max(COUNTER_PAYMENT_METHODS.length),
     customerName: z.string().trim().max(100),
     // Precio final editado a mano; null = el calculado.
     finalTotal: z.number().int().min(0, "El precio final no puede ser negativo.").nullable().default(null),
