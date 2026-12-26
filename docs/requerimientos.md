@@ -242,6 +242,11 @@ el cliente paga). Medidas:
   guarda la diferencia con lo calculado como "ajuste" (se ve en el detalle). Cuenta en
   ventas y en la ganancia de estadísticas; "Más vendidos" sigue con los precios por
   producto. Tope: hasta el doble de lo calculado (para frenar un cero de más).
+- **Al costo para socios (2026-12-26):** en el mostrador, un botón chico debajo de los
+  medios de pago deja los productos a su precio de adquisición, sin descuento por medio de
+  pago (los consumibles no cambian). Se elige igual con qué se paga, así cierran la caja y
+  las cuentas. La venta da $0 de ganancia y en el detalle dice "(al costo)". Un producto sin
+  costo cargado no se puede dejar al costo.
 - **Número de factura (2026-12-16):** cada pedido o venta del mostrador tiene un campo
   "N° de factura" opcional (texto libre), que se carga o corrige desde el detalle del
   pedido, después de registrar la venta. Se ve en el listado de Pedidos (y se puede

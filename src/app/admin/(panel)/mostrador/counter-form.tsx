@@ -10,7 +10,7 @@ import { COUNTER_PAYMENT_LABELS, splitPayment } from "@/lib/order-rules";
 import { cn } from "@/lib/utils";
 import { registerSale, type SaleResult } from "./actions";
 
-type Product = { id: string; name: string; price: number; stock: number; active: boolean };
+type Product = { id: string; name: string; price: number; cost: number | null; stock: number; active: boolean };
 type Consumable = { id: string; name: string; price: number };
 
 // Lo que se puede vender: productos de la tienda (con stock) y consumibles (sin stock ni
@@ -21,6 +21,7 @@ type Sellable = {
   id: string;
   name: string;
   price: number;
+  cost: number | null; // solo se usa en los productos ("al costo")
   stock: number; // Infinity en los consumibles
   active: boolean;
 };
@@ -53,6 +54,8 @@ export function CounterForm({
   // Precio final editado a mano (null = el calculado). Se descarta al cambiar el ticket
   // o el medio de pago, para no cobrar un monto viejo.
   const [finalInput, setFinalInput] = useState<string | null>(null);
+  // Al costo: un socio se lleva los productos al precio de adquisición, sin descuentos.
+  const [atCost, setAtCost] = useState(false);
   const [customerName, setCustomerName] = useState("");
   const [result, setResult] = useState<SaleResult>({});
   const [pending, startTransition] = useTransition();
@@ -60,7 +63,7 @@ export function CounterForm({
 
   const sellables: Sellable[] = [
     ...products.map((p) => ({ ...p, key: `p:${p.id}`, kind: "producto" as const })),
-    ...consumables.map((c) => ({ ...c, key: `c:${c.id}`, kind: "consumible" as const, stock: Infinity, active: true })),
+    ...consumables.map((c) => ({ ...c, key: `c:${c.id}`, kind: "consumible" as const, cost: null, stock: Infinity, active: true })),
   ];
   const byKey = new Map(sellables.map((p) => [p.key, p]));
   const inTicket = (key: string) => ticket.find((l) => l.key === key)?.quantity ?? 0;
@@ -91,8 +94,10 @@ export function CounterForm({
     );
   }
 
-  const lineTotal = (l: { key: string; quantity: number }) => (byKey.get(l.key)?.price ?? 0) * l.quantity;
+  const unitPrice = (item: Sellable) => (atCost && item.kind === "producto" ? (item.cost ?? item.price) : item.price);
+  const lineTotal = (l: { key: string; quantity: number }) => unitPrice(byKey.get(l.key)!) * l.quantity;
   const productLines = ticket.filter((l) => byKey.get(l.key)?.kind === "producto");
+  const missingCost = atCost ? productLines.map((l) => byKey.get(l.key)!).filter((p) => p.cost === null) : [];
   const consumableLines = ticket.filter((l) => byKey.get(l.key)?.kind === "consumible");
   const subtotalOf = (lines: typeof ticket) => lines.reduce((sum, l) => sum + lineTotal(l), 0);
   const productsSubtotal = subtotalOf(productLines);
@@ -100,7 +105,7 @@ export function CounterForm({
   const subtotal = productsSubtotal + extras;
   // El descuento se aplica solo a los productos (los consumibles no llevan).
   const percentFor = (m: CounterPaymentMethod) =>
-    productLines.length === 0 ? 0 : m === "efectivo" ? cashDiscount : m === "transferencia" ? transferDiscount : 0;
+    productLines.length === 0 || atCost ? 0 : m === "efectivo" ? cashDiscount : m === "transferencia" ? transferDiscount : 0;
   const parseAmount = (v: string | undefined) => (v && v.replace(/\D/g, "") !== "" ? Number(v.replace(/\D/g, "")) : null);
   const parts = methods.map((m, i) => ({ method: m, amount: i < methods.length - 1 ? parseAmount(amounts[m]) : null }));
   const base = methods.length > 0 ? splitPayment(productsSubtotal, extras, parts, percentFor) : null;
@@ -113,7 +118,7 @@ export function CounterForm({
   const toCharge = finalTotal ?? computed;
   // Campo de precio final vacío: no se puede registrar (sería una venta en $0).
   const finalMissing = finalInput !== null && finalInput.replace(/\D/g, "") === "";
-  const ready = methods.length > 0 && ticket.length > 0 && !finalMissing && !splitError;
+  const ready = methods.length > 0 && ticket.length > 0 && !finalMissing && !splitError && missingCost.length === 0;
 
   function chooseMethod(m: CounterPaymentMethod) {
     setFinalInput(null);
@@ -131,6 +136,7 @@ export function CounterForm({
         payments: parts,
         customerName,
         finalTotal,
+        atCost,
       });
       setResult(r);
       if (r.sale) {
@@ -139,6 +145,7 @@ export function CounterForm({
         setSplitMode(false);
         setAmounts({});
         setFinalInput(null);
+        setAtCost(false);
         setCustomerName("");
         searchRef.current?.focus();
       }
@@ -207,6 +214,11 @@ export function CounterForm({
                 <li key={line.key} className="flex items-center gap-3 px-3 py-2 text-sm">
                   <span className="flex-1">
                     {product.name}
+                    {atCost && product.kind === "producto" && (
+                      <span className={cn("ml-2 text-xs", product.cost === null ? "text-destructive" : "text-primary")}>
+                        {product.cost === null ? "(sin costo cargado)" : "(al costo)"}
+                      </span>
+                    )}
                     {product.kind === "consumible" && (
                       <span className="ml-2 text-xs text-muted-foreground">(consumible, sin descuento)</span>
                     )}
@@ -226,7 +238,7 @@ export function CounterForm({
                       +
                     </Button>
                   </div>
-                  <span className="w-24 text-right">{formatPrice(product.price * line.quantity)}</span>
+                  <span className="w-24 text-right">{formatPrice(lineTotal(line))}</span>
                   <button
                     type="button"
                     onClick={() => setQuantity(line.key, 0)}
@@ -260,7 +272,7 @@ export function CounterForm({
           </div>
           <div className="grid gap-2">
             {COUNTER_PAYMENT_METHODS.map((m) => {
-              const off = m === "efectivo" ? cashDiscount : m === "transferencia" ? transferDiscount : 0;
+              const off = atCost ? 0 : m === "efectivo" ? cashDiscount : m === "transferencia" ? transferDiscount : 0;
               const position = methods.indexOf(m);
               const selected = position >= 0;
               const isRest = splitMode && selected && position === methods.length - 1 && methods.length > 1;
@@ -330,12 +342,32 @@ export function CounterForm({
               lleva el descuento de su medio.
             </p>
           )}
+          <button
+            type="button"
+            aria-pressed={atCost}
+            onClick={() => {
+              setAtCost(!atCost);
+              setFinalInput(null);
+              setResult({});
+            }}
+            className={cn(
+              "rounded-full border px-2.5 py-1 text-xs transition-colors",
+              atCost ? "border-primary bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:bg-muted/50",
+            )}
+          >
+            {atCost ? "✓ Al costo (socios)" : "Dejar al costo (socios)"}
+          </button>
+          {missingCost.length > 0 && (
+            <p className="text-xs text-destructive">
+              Sin costo cargado: {missingCost.map((p) => p.name).join(", ")}. Cargalo en el producto o sacalo de la venta.
+            </p>
+          )}
         </div>
 
         <Input
           value={customerName}
           onChange={(e) => setCustomerName(e.target.value)}
-          placeholder="Cliente (opcional)"
+          placeholder={atCost ? "Qué socio se lo lleva (opcional)" : "Cliente (opcional)"}
           maxLength={100}
         />
 
@@ -412,7 +444,9 @@ export function CounterForm({
               ? "Elegí el medio de pago"
               : finalMissing
                 ? "Poné el precio final"
-                : splitError && ticket.length > 0
+                : missingCost.length > 0
+                  ? "Falta el costo de un producto"
+                  : splitError && ticket.length > 0
                   ? "Revisá los montos"
                   : `Registrar venta · ${formatPrice(toCharge)}`}
         </Button>

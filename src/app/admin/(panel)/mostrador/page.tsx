@@ -26,7 +26,7 @@ export default async function CounterPage() {
   await requireAdmin();
   const [catalog, menu, settings, today, tablesToday] = await Promise.all([
     db
-      .select({ id: products.id, name: products.name, price: products.price, stock: products.stock, active: products.active })
+      .select({ id: products.id, name: products.name, price: products.price, cost: products.cost, stock: products.stock, active: products.active })
       .from(products)
       .orderBy(asc(products.name)),
     db.select({ id: consumables.id, name: consumables.name, price: consumables.price }).from(consumables),

@@ -28,6 +28,8 @@ const schema = z
     customerName: z.string().trim().max(100),
     // Precio final editado a mano; null = el calculado.
     finalTotal: z.number().int().min(0, "El precio final no puede ser negativo.").nullable().default(null),
+    // Productos al precio de adquisición (se los lleva un socio).
+    atCost: z.boolean().default(false),
   })
   .refine((d) => d.lines.length + d.consumableLines.length > 0, "Agregá al menos un producto.");
 

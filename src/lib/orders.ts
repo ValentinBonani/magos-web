@@ -381,23 +381,31 @@ async function priceConsumables(lines: { consumableId: string; quantity: number 
 // pagar con varios medios (ver splitPayment): cada parte lleva el descuento de su medio,
 // solo sobre los productos (los consumibles no llevan). `finalTotal`: precio final
 // cargado a mano (redondeo, precio a un amigo); la diferencia con lo calculado queda
-// como ajuste y se suma a la última parte.
+// como ajuste y se suma a la última parte. `atCost`: un socio se lleva los productos al
+// precio de adquisición, sin descuento por medio de pago (los consumibles no cambian).
 export async function createCounterSale(input: {
   lines: CartLine[];
   consumableLines?: { consumableId: string; quantity: number }[];
   payments: PaymentPartInput[];
   customerName: string | null;
   finalTotal?: number | null;
+  atCost?: boolean;
 }) {
   const quantities = mergeLines(input.lines);
   const extras = await priceConsumables(input.consumableLines ?? []);
   if (quantities.size === 0 && extras.length === 0) throw new OrderError("Agregá al menos un producto.");
-  const items = quantities.size > 0 ? await priceItems(quantities, { allowHidden: true }) : [];
+  const priced = quantities.size > 0 ? await priceItems(quantities, { allowHidden: true }) : [];
+  const items = input.atCost
+    ? priced.map((i) => {
+        if (i.unitCost === null) throw new OrderError(`"${i.name}" no tiene el costo cargado: no se puede dejar al costo.`);
+        return { ...i, unitPrice: i.unitCost };
+      })
+    : priced;
 
   const productsSubtotal = items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
   const extrasSubtotal = extras.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
   const settings = await getSettings();
-  const percentFor = (m: CounterPaymentMethod) => (items.length > 0 ? discountFor(m, settings) : 0);
+  const percentFor = (m: CounterPaymentMethod) => (items.length > 0 && !input.atCost ? discountFor(m, settings) : 0);
   const base = splitPayment(productsSubtotal, extrasSubtotal, input.payments, percentFor);
   if ("error" in base) throw new OrderError(base.error);
   const computed = base.computed;

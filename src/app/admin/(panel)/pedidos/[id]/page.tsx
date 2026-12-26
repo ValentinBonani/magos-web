@@ -105,6 +105,9 @@ export default async function OrderDetailPage({ params }: PageProps<"/admin/pedi
                 <li key={i.id} className="flex justify-between gap-2">
                   <span>
                     {i.quantity} × {i.productId ? <Link href={`/admin/productos/${i.productId}`} className="hover:underline">{i.name}</Link> : i.name}
+                    {isCounterSale && !i.isConsumable && i.unitPrice === i.unitCost && (
+                      <span className="ml-2 text-xs text-muted-foreground">(al costo)</span>
+                    )}
                   </span>
                   <span>{formatPrice(i.unitPrice * i.quantity)}</span>
                 </li>
