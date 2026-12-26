@@ -222,6 +222,8 @@ el cliente paga). Medidas:
   productos. Si se cambia el precio final a mano, la diferencia va a la parte que se
   calcula sola. En la caja cuenta solo la parte en efectivo; en Cuentas, el resto va al
   banco; el resumen del día lo separa por medio.
+- **Productos en la lista de pedidos (2026-12-26):** si el pedido tiene un solo producto se
+  ve su nombre (con ×N si lleva varias unidades); si tiene 2 o más distintos, "N productos".
 - **Notificación de pedidos nuevos al admin:** por **email** y visibles en el panel.
   (Sin WhatsApp automático.)
 - **Importar/exportar catálogo (definido 2026-10-21):** exportar a Excel, importar para

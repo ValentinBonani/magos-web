@@ -10,7 +10,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { db } from "@/db";
-import { orderPayments, orders, type Channel, type OrderStatus } from "@/db/schema";
+import { orderItems, orderPayments, orders, type Channel, type OrderStatus } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
 import { COUNTER_PAYMENT_LABELS, formatDateTime, NEEDS_ATTENTION, PAYMENT_LABELS } from "@/lib/order-rules";
@@ -52,6 +52,22 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ped
     )
     .orderBy(desc(orders.createdAt))
     .limit(200);
+  // Un solo producto: su nombre (con ×N si lleva varias unidades). Varios: cuántos distintos.
+  const items = rows.length
+    ? await db
+        .select({ orderId: orderItems.orderId, name: orderItems.name, quantity: orderItems.quantity })
+        .from(orderItems)
+        .where(inArray(orderItems.orderId, rows.map((o) => o.id)))
+    : [];
+  const itemsByOrder = new Map<string, typeof items>();
+  for (const i of items) itemsByOrder.set(i.orderId, [...(itemsByOrder.get(i.orderId) ?? []), i]);
+  const productsLabel = (id: string) => {
+    const own = itemsByOrder.get(id) ?? [];
+    if (own.length === 0) return "—";
+    if (own.length > 1) return `${own.length} productos`;
+    return own[0].quantity > 1 ? `${own[0].name} ×${own[0].quantity}` : own[0].name;
+  };
+
   // Ventas del mostrador pagadas con varios medios: "Efectivo + Transferencia".
   const counterIds = rows.filter((o) => o.channel === "mostrador").map((o) => o.id);
   const payments = counterIds.length
@@ -105,6 +121,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ped
                 <TableHead>Pedido</TableHead>
                 <TableHead>Fecha</TableHead>
                 <TableHead>Cliente</TableHead>
+                <TableHead>Productos</TableHead>
                 <TableHead>Pago</TableHead>
                 <TableHead>Factura</TableHead>
                 <TableHead className="text-right">Total</TableHead>
@@ -122,6 +139,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ped
                   </TableCell>
                   <TableCell className="text-muted-foreground">{formatDateTime(o.createdAt)}</TableCell>
                   <TableCell>{o.customerName}</TableCell>
+                  <TableCell className="max-w-64 min-w-40 whitespace-normal">{productsLabel(o.id)}</TableCell>
                   <TableCell className="text-muted-foreground">
                     {o.channel === "mostrador" ? `Mostrador · ${counterMethods(o.id, o.paymentMethod)}` : PAYMENT_LABELS[o.paymentMethod]}
                   </TableCell>
