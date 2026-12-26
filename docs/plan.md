@@ -367,9 +367,11 @@ Pasos:
    (en local, con `ANALYTICS_TEST=1`). El inicio del checkout es la página `/checkout`.
    ✅ Aviso en `/privacidad` (link en el pie). Probado en Chrome, salvo un pedido y un
    encargo reales. ✅ Publicado (2026-12-26).
-2. ⬜ **Panel "Visitas":** resumen (visitas, páginas vistas, pedidos, conversión), gráfico
-   por día, embudo, productos/eventos/páginas más vistos, búsquedas (con y sin resultado),
-   origen, dispositivo y clics de contacto.
+2. 🟡 **Panel "Visitas"** (`/admin/visitas`, consultas en `src/lib/analytics-stats.ts`): ✅
+   resumen con comparación, visitas por día, camino a la compra, contacto, búsquedas (con y
+   sin resultado), productos, eventos y páginas más vistos, origen y campañas. El selector de
+   período es compartido con Estadísticas. Verificado con datos de prueba (ya borrados).
+   ✅ Publicado (2026-12-26). ⬜ Prueba del dueño.
 3. ⬜ **Cruces con el negocio:** muy vistos y poco vendidos; visitas a agotados y búsquedas
    sin resultado en Reposición; visitas en la ficha del producto del panel.
 4. ⬜ **Mantenimiento:** totales diarios y borrado del detalle a los 90 días (con la tarea

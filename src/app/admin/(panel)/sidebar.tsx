@@ -7,6 +7,7 @@ import {
   ClipboardList,
   Coffee,
   Dices,
+  Eye,
   Menu,
   Package,
   PackageSearch,
@@ -38,6 +39,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
       { href: "/admin/pedidos", label: "Pedidos", icon: ShoppingBag },
       { href: "/admin/clientes", label: "Clientes", icon: Users },
       { href: "/admin/estadisticas", label: "Estadísticas", icon: ChartColumn },
+      { href: "/admin/visitas", label: "Visitas", icon: Eye },
     ],
   },
   {

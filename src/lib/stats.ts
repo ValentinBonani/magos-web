@@ -17,7 +17,7 @@ import {
 // liberaron), en horario de Argentina (UTC-3 todo el año).
 export const SOLD_STATUSES: OrderStatus[] = ["pagado", "listo_para_retirar", "entregado"];
 
-const TIME_ZONE = "America/Argentina/Buenos_Aires";
+export const TIME_ZONE = "America/Argentina/Buenos_Aires";
 
 // ---------- Fechas ("AAAA-MM-DD", día de Argentina) ----------
 
@@ -280,11 +280,24 @@ export async function profitSummary(from: string, to: string): Promise<ProfitSum
 // Más de 3 meses: el gráfico agrupa por mes en lugar de por día.
 const MAX_DAILY_BARS = 92;
 
+// Un lugar por día (o mes) del período, aunque no haya datos. `format` es el de to_char.
+export function chartBuckets(from: string, to: string) {
+  const unit: "dia" | "mes" = daysBetween(from, to) + 1 > MAX_DAILY_BARS ? "mes" : "dia";
+  const buckets: { key: string; label: string }[] = [];
+  for (let day = from; day <= to; day = unit === "mes" ? monthStart(addDays(lastDayOfMonth(day), 1)) : addDays(day, 1)) {
+    const date = new Date(`${day}T00:00:00Z`);
+    buckets.push({
+      key: unit === "mes" ? day.slice(0, 7) : day,
+      label: unit === "mes" ? shortMonth.format(date) : shortDate.format(date),
+    });
+  }
+  return { unit, format: unit === "mes" ? "YYYY-MM" : "YYYY-MM-DD", buckets };
+}
+
 export type ChartBar = { key: string; label: string } & Record<StatsChannel, number>;
 
 export async function salesChart(from: string, to: string): Promise<{ unit: "dia" | "mes"; bars: ChartBar[] }> {
-  const unit = daysBetween(from, to) + 1 > MAX_DAILY_BARS ? "mes" : "dia";
-  const format = unit === "mes" ? "YYYY-MM" : "YYYY-MM-DD";
+  const { unit, format, buckets } = chartBuckets(from, to);
   // Literales (constantes) para que el GROUP BY coincida con el SELECT.
   const bucket = sql<string>`to_char(${orders.createdAt} at time zone '${sql.raw(TIME_ZONE)}', '${sql.raw(format)}')`;
   const tableBucket = sql<string>`to_char(${tableSessions.closedAt} at time zone '${sql.raw(TIME_ZONE)}', '${sql.raw(format)}')`;
@@ -301,19 +314,7 @@ export async function salesChart(from: string, to: string): Promise<{ unit: "dia
       .groupBy(tableBucket),
   ]);
 
-  // Una barra por día (o mes) del período, aunque no haya ventas.
-  const bars: ChartBar[] = [];
-  for (let day = from; day <= to; day = unit === "mes" ? monthStart(addDays(lastDayOfMonth(day), 1)) : addDays(day, 1)) {
-    const key = unit === "mes" ? day.slice(0, 7) : day;
-    const date = new Date(`${day}T00:00:00Z`);
-    bars.push({
-      key,
-      label: unit === "mes" ? shortMonth.format(date) : shortDate.format(date),
-      web: 0,
-      mostrador: 0,
-      mesas: 0,
-    });
-  }
+  const bars: ChartBar[] = buckets.map((b) => ({ ...b, web: 0, mostrador: 0, mesas: 0 }));
   for (const r of rows) {
     const bar = bars.find((b) => b.key === r.bucket);
     if (bar) bar[r.channel] += r.amount;

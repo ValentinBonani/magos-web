@@ -1,14 +1,10 @@
 import Link from "next/link";
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireAdmin } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
 import {
   argentinaToday,
-  PERIODS,
   productSales,
   profitSummary,
   resolvePeriod,
@@ -19,12 +15,10 @@ import {
   type StatsChannel,
   type TopProduct,
 } from "@/lib/stats";
+import { Change, PeriodPicker } from "./period";
 import { SalesChart } from "./sales-chart";
 
 const TOP_LIMIT = 10;
-
-// "2026-11-03" -> "03/11/2026"
-const dmy = (day: string) => day.split("-").reverse().join("/");
 
 const CHANNEL_LABELS: Record<StatsChannel, string> = { web: "Web", mostrador: "Mostrador", mesas: "Mesas" };
 
@@ -34,24 +28,6 @@ function byChannel(fn: (c: StatsChannel) => string) {
 }
 
 const average = (t: ChannelTotals) => (t.count > 0 ? Math.round(t.amount / t.count) : 0);
-
-// "+15%" / "−8%"; sin ventas en el período anterior no hay porcentaje.
-function Change({ now, before, prevLabel }: { now: number; before: number; prevLabel: string }) {
-  if (before === 0) {
-    return <p className="text-xs text-muted-foreground">Sin ventas en {prevLabel}</p>;
-  }
-  const pct = Math.round(((now - before) / before) * 100);
-  const tone = pct > 0 ? "text-green-700 dark:text-green-400" : pct < 0 ? "text-red-700 dark:text-red-400" : "text-muted-foreground";
-  return (
-    <p className="text-xs text-muted-foreground">
-      <span className={`font-medium ${tone}`}>
-        {pct > 0 ? "▲ +" : pct < 0 ? "▼ −" : ""}
-        {Math.abs(pct)}%
-      </span>{" "}
-      vs. {prevLabel}
-    </p>
-  );
-}
 
 function StatTile(props: {
   title: string;
@@ -67,7 +43,7 @@ function StatTile(props: {
       <CardContent className="space-y-1">
         <p className="text-sm text-muted-foreground">{props.title}</p>
         <p className="text-3xl font-semibold tabular-nums">{props.value}</p>
-        <Change now={props.now} before={props.before} prevLabel={props.prevLabel} />
+        <Change now={props.now} before={props.before} prevLabel={props.prevLabel} empty="Sin ventas" />
         <p className="pt-1 text-xs text-muted-foreground">
           {STATS_CHANNELS.map((c) => `${CHANNEL_LABELS[c]} ${props.parts[c]}`).join(" · ")}
         </p>
@@ -153,46 +129,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/admin/esta
         </p>
       </div>
 
-      <div className="flex flex-wrap items-end gap-2">
-        {PERIODS.map((p) => (
-          <Link
-            key={p.key}
-            href={`/admin/estadisticas?periodo=${p.key}`}
-            className={buttonVariants({ variant: period.key === p.key ? "default" : "outline", size: "sm" })}
-          >
-            {p.label}
-          </Link>
-        ))}
-        <form className="flex flex-wrap items-end gap-2" action="/admin/estadisticas">
-          <input type="hidden" name="periodo" value="rango" />
-          <div className="space-y-1">
-            <Label htmlFor="desde" className="text-xs">Desde</Label>
-            <Input id="desde" name="desde" type="date" max={today} defaultValue={period.from} required className="h-8" />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="hasta" className="text-xs">Hasta</Label>
-            <Input id="hasta" name="hasta" type="date" max={today} defaultValue={period.to} required className="h-8" />
-          </div>
-          <button
-            type="submit"
-            className={buttonVariants({ variant: period.key === "rango" ? "default" : "outline", size: "sm" })}
-          >
-            Ver rango
-          </button>
-        </form>
-      </div>
-      {params.periodo === "rango" && period.key !== "rango" && (
-        <p className="text-sm text-destructive">
-          Rango inválido: elegí fechas hasta hoy, con &quot;desde&quot; antes que &quot;hasta&quot; y
-          como máximo un año. Se muestra este mes.
-        </p>
-      )}
-
-      <p className="text-sm text-muted-foreground">
-        <span className="font-medium text-foreground">{period.label}</span> (
-        {period.from === period.to ? dmy(period.from) : `${dmy(period.from)} al ${dmy(period.to)}`}
-        ), comparado con {period.prevLabel}.
-      </p>
+      <PeriodPicker basePath="/admin/estadisticas" period={period} today={today} invalidRange={params.periodo === "rango" && period.key !== "rango"} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile

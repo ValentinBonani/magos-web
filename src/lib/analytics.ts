@@ -1,7 +1,7 @@
 import { and, count, eq, gte } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { analyticsEvents, events, orders, products, SECTIONS } from "@/db/schema";
+import { analyticsEvents, events, orders, products, SECTION_LABELS, SECTIONS } from "@/db/schema";
 
 // Analytics propia, lado del servidor: valida y guarda lo que avisa src/lib/track.ts.
 
@@ -33,24 +33,25 @@ export const trackSchema = z.discriminatedUnion("kind", [
 ]);
 export type TrackInput = z.infer<typeof trackSchema>;
 
-const STATIC_PATHS = new Set([
-  "/",
-  ...SECTIONS.map((s) => `/${s}`),
-  "/buscar",
-  "/carrito",
-  "/checkout",
-  "/contacto",
-  "/encargar",
-  "/eventos",
-  "/mi-pedido",
-  "/nosotros",
-  "/pedido",
-  "/privacidad",
-]);
+// Páginas fijas de la tienda y cómo se llaman en el panel.
+export const PAGE_LABELS: Record<string, string> = {
+  "/": "Inicio",
+  ...Object.fromEntries(SECTIONS.map((s) => [`/${s}`, SECTION_LABELS[s]])),
+  "/buscar": "Buscador",
+  "/carrito": "Carrito",
+  "/checkout": "Checkout",
+  "/contacto": "Contacto",
+  "/encargar": "Encargos",
+  "/eventos": "Eventos y mesas (calendario)",
+  "/mi-pedido": "Mi pedido",
+  "/nosotros": "Nosotros",
+  "/pedido": "Seguimiento de un pedido",
+  "/privacidad": "Privacidad",
+};
 
 // Solo páginas que existen (así no entran rutas inventadas ni el link de un pedido).
 async function resolvePath(path: string) {
-  if (STATIC_PATHS.has(path)) return { path };
+  if (Object.hasOwn(PAGE_LABELS, path)) return { path };
   const [, folder, slug, extra] = path.split("/");
   if (!slug || extra !== undefined) return null;
   if (folder === "producto") {
