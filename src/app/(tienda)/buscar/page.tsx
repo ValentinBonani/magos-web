@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Pagination } from "@/components/store/pagination";
 import { ProductGrid } from "@/components/store/product-card";
 import { RequestCta } from "@/components/store/request-cta";
+import { TrackSearch } from "@/components/store/tracker";
 import { listProducts } from "@/lib/catalog";
 
 export const metadata: Metadata = { title: "Buscar — Magos del Sur" };
@@ -15,6 +16,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/buscar">)
 
   return (
     <div className="space-y-6">
+      {result && page === 1 && <TrackSearch query={q} results={result.total} />}
       <h1 className="text-2xl font-semibold">
         {q ? <>Resultados para &quot;{q}&quot;</> : "Buscar"}
       </h1>

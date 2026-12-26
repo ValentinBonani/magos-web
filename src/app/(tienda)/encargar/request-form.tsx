@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState, useEffect, useState } from "react";
 import { Turnstile } from "@/components/store/turnstile";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { track } from "@/lib/track";
 import { submitRequest, type RequestState } from "./actions";
 
 type Props = {
@@ -29,6 +30,10 @@ export function RequestForm({ publishers, turnstileSiteKey, initial }: Props) {
   const [state, formAction, pending] = useActionState<RequestState, FormData>(submitRequest, {});
   const waitingCaptcha = turnstileSiteKey !== null && captchaToken === null;
   const errors = state.fieldErrors ?? {};
+
+  useEffect(() => {
+    if (state.ok) track({ kind: "encargo" });
+  }, [state.ok]);
 
   if (state.ok) {
     return (

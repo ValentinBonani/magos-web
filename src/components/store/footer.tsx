@@ -56,6 +56,9 @@ export function StoreFooter() {
           <Link href="/encargar" className="hover:text-white">
             Encargos
           </Link>
+          <Link href="/privacidad" className="hover:text-white">
+            Privacidad
+          </Link>
           <span className="ml-auto text-white/50">© {new Date().getFullYear()} {SITE.name}</span>
         </nav>
       </div>

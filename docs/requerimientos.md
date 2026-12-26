@@ -471,6 +471,30 @@ Panel → Catálogo → Reposición: qué hay que volver a pedir, por proveedor.
   tienen algo para reponer (se mantiene al cambiar el período).
 - Solo se ve en pantalla (sin copiar/exportar por ahora).
 
+### Analytics: qué hace la gente en la web (2026-12-26)
+Decidido: medición **propia** (base de datos + panel), sin servicios externos. Sin
+publicidad paga por ahora (sin píxel de Meta ni Google Ads). No hace falta reconocer a
+quien vuelve otro día. Sin email semanal.
+- **Para qué, en orden de prioridad:** (1) qué reponer o traer: búsquedas sin resultado y
+  agotados que la gente sigue mirando; (2) dónde se pierden ventas: embudo y productos muy
+  vistos que no se venden; (3) qué publicar: lo más visto y de dónde llegan las visitas.
+- **Qué se registra:** página vista (con producto o evento, y si estaba agotado), agregar
+  al carrito, inicio del checkout, pedido hecho (monto y medio), búsqueda (texto y cantidad
+  de resultados), encargo enviado y clic en WhatsApp, Instagram o cómo llegar (y desde qué
+  página). De cada visita: origen (sitio de procedencia o `utm_source`/`utm_campaign`) y
+  si es celular o computadora.
+- **Visita:** identificador al azar que vive solo en esa pestaña (sessionStorage); al
+  cerrarla se pierde. "Visitas" no es lo mismo que personas distintas.
+- **Privacidad:** no se guarda IP, nombre, email ni teléfono. El link privado del pedido
+  (`/pedido/<token>`) y los datos del checkout nunca se registran. Las búsquedas que parecen
+  un email o un teléfono se descartan. Aviso de privacidad en el pie.
+- **No se cuentan:** el panel, los admins con sesión iniciada, los bots conocidos ni la app
+  local (usa la base real).
+- **Retención:** detalle 90 días; después quedan totales por día.
+- **Panel:** Ventas → "Visitas", con los mismos períodos que Estadísticas y comparación con
+  el período anterior.
+- **Límite conocido:** no se puede unir una visita web con una compra en el local.
+
 ### Funcionalidades a futuro (no para el lanzamiento)
 - Aviso automático de los Encargos cuando se carga stock del producto.
 - Lector de código de barras en el mostrador (campo "código de barras" en el producto).

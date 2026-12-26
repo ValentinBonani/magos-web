@@ -2,6 +2,7 @@ import { CartProvider } from "@/components/store/cart/cart-context";
 import { StoreFooter } from "@/components/store/footer";
 import { StoreHeader } from "@/components/store/header";
 import { WhatsappButton } from "@/components/store/whatsapp-button";
+import { Tracker } from "@/components/store/tracker";
 import { getSettings } from "@/lib/settings";
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
@@ -9,6 +10,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
 
   return (
     <CartProvider>
+      <Tracker />
       {/* El aviso queda fijo arriba junto con la cabecera. */}
       <div className="sticky top-0 z-40">
         {settings.constructionBanner && (

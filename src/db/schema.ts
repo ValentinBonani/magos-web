@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  bigint,
   boolean,
   check,
   index,
@@ -352,6 +353,43 @@ export const events = pgTable(
       .$onUpdate(() => new Date()),
   },
   (t) => [index("events_starts_at_idx").on(t.startsAt)],
+).enableRLS();
+
+// ---------- Analytics propia (ver requerimientos: "Analytics") ----------
+
+export const ANALYTICS_KINDS = ["pagina", "carrito", "pedido", "busqueda", "encargo", "contacto"] as const;
+export type AnalyticsKind = (typeof ANALYTICS_KINDS)[number];
+export const analyticsKindEnum = pgEnum("analytics_kind", ANALYTICS_KINDS);
+
+// Una fila por acción en la tienda. Sin datos personales: ni IP, ni contacto, ni el link
+// privado de los pedidos. El inicio del checkout es la página "/checkout".
+export const analyticsEvents = pgTable(
+  "analytics_events",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // Al azar, por pestaña: no permite reconocer a alguien que vuelve otro día.
+    visitId: uuid("visit_id").notNull(),
+    kind: analyticsKindEnum("kind").notNull(),
+    // Página donde pasó, sin parámetros.
+    path: text("path").notNull(),
+    productId: uuid("product_id").references(() => products.id, { onDelete: "set null" }),
+    eventId: uuid("event_id").references(() => events.id, { onDelete: "set null" }),
+    // Página de producto: si estaba agotado en ese momento.
+    soldOut: boolean("sold_out"),
+    // Búsqueda: texto (en minúsculas) y cantidad de resultados.
+    query: text("query"),
+    results: integer("results"),
+    // Pedido: total en pesos.
+    amount: integer("amount"),
+    // Contacto: whatsapp, instagram, mapa o email. Pedido: medio de pago.
+    detail: text("detail"),
+    // De dónde llegó la visita ("instagram", "google", "directo"...) y utm_campaign.
+    source: text("source").notNull(),
+    campaign: text("campaign"),
+    mobile: boolean("mobile").notNull(),
+  },
+  (t) => [index("analytics_events_created_at_idx").on(t.createdAt), index("analytics_events_visit_idx").on(t.visitId)],
 ).enableRLS();
 
 // ---------- Contactos bloqueados (no pueden hacer pedidos en la web) ----------

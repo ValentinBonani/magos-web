@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { formatPrice } from "@/lib/format";
 import { computeTotals } from "@/lib/order-rules";
 import { cn } from "@/lib/utils";
+import { track } from "@/lib/track";
 import { placeOrder, type CheckoutState } from "./actions";
 
 type Props = {
@@ -37,6 +38,11 @@ export function CheckoutForm({ transferDiscount, cashDiscount, mercadoPagoEnable
   const [state, formAction, pending] = useActionState<CheckoutState, FormData>(placeOrder, {});
   const waitingCaptcha = turnstileSiteKey !== null && captchaToken === null;
   const errors = state.fieldErrors ?? {};
+
+  // Analytics. Aparte del efecto de abajo, que se repite al vaciarse el carrito.
+  useEffect(() => {
+    if (state.token) track({ kind: "pedido", token: state.token });
+  }, [state.token]);
 
   // Pedido creado: vaciar el carrito e ir a pagar a Mercado Pago o a la página del pedido.
   useEffect(() => {

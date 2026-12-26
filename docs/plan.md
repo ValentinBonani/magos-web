@@ -359,6 +359,24 @@ Pasos:
 - Calendario probado en Chrome (escritorio y celular) con datos de prueba. ✅ Publicado (2026-12-26).
   ⬜ Prueba del dueño (cargar, repetir y borrar desde el panel).
 
+### Analytics propia · 🟡 en curso (2026-12-26; requerimientos: "Analytics")
+1. 🟡 **Registrar** (se publica primero, para juntar datos). ✅ Migración `0027_analytics`
+   (aplicada): tabla `analytics_events`. ✅ `src/lib/track.ts` y `tracker.tsx` (navegador)
+   avisan a `/api/visitas`, que valida y guarda (`src/lib/analytics.ts`): solo páginas que
+   existen, hasta 300 acciones por visita, sin bots ni admins, y solo en la web publicada
+   (en local, con `ANALYTICS_TEST=1`). El inicio del checkout es la página `/checkout`.
+   ✅ Aviso en `/privacidad` (link en el pie). Probado en Chrome, salvo un pedido y un
+   encargo reales. ✅ Publicado (2026-12-26).
+2. ⬜ **Panel "Visitas":** resumen (visitas, páginas vistas, pedidos, conversión), gráfico
+   por día, embudo, productos/eventos/páginas más vistos, búsquedas (con y sin resultado),
+   origen, dispositivo y clics de contacto.
+3. ⬜ **Cruces con el negocio:** muy vistos y poco vendidos; visitas a agotados y búsquedas
+   sin resultado en Reposición; visitas en la ficha del producto del panel.
+4. ⬜ **Mantenimiento:** totales diarios y borrado del detalle a los 90 días (con la tarea
+   automática que ya existe). Sin email semanal (decidido por el dueño).
+- Opcional más adelante: "Los más vistos" en el inicio; Microsoft Clarity (grabaciones) si
+  el embudo muestra abandono y no se entiende por qué.
+
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).
 - Eventos (próximos arriba, pasados abajo).

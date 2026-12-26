@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { MAX_CART_UNITS } from "@/lib/order-rules";
+import { track } from "@/lib/track";
 import { useCart } from "./cart-context";
 
 export function AddToCart({ productId, stock }: { productId: string; stock: number }) {
@@ -18,6 +19,7 @@ export function AddToCart({ productId, stock }: { productId: string; stock: numb
 
   function handleAdd() {
     if (add(productId, qty)) {
+      track({ kind: "carrito", productId });
       setAdded(true);
       setQuantity(1);
     }
