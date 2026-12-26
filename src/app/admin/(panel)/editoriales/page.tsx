@@ -1,4 +1,4 @@
-import { asc, count, eq } from "drizzle-orm";
+import { asc, count, eq, sql } from "drizzle-orm";
 import { Card, CardContent } from "@/components/ui/card";
 import { db } from "@/db";
 import { products, publishers } from "@/db/schema";
@@ -14,6 +14,10 @@ export default async function PublishersPage() {
       name: publishers.name,
       marginPercent: publishers.marginPercent,
       productCount: count(products.id),
+      // Con costo: a los que se les puede recalcular el precio.
+      pricedCount: count(products.cost),
+      // De esos, los que tienen un % distinto al de la editorial (cambiado a mano).
+      customCount: sql<number>`count(*) filter (where ${products.cost} is not null and ${products.marginPercent} is distinct from ${publishers.marginPercent})`.mapWith(Number),
     })
     .from(publishers)
     .leftJoin(products, eq(products.publisher, publishers.name))
@@ -26,8 +30,8 @@ export default async function PublishersPage() {
         <h1 className="text-2xl font-semibold">Editoriales</h1>
         <p className="text-sm text-muted-foreground">
           El % de ganancia de cada editorial es el que aparece por defecto al cargar un
-          producto (se puede cambiar en cada uno). Cambiarlo acá no modifica los productos
-          ya cargados. Solo se puede borrar una editorial si no tiene productos.
+          producto (se puede cambiar en cada uno). Al cambiarlo acá, te preguntamos
+          si querés aplicarlo también a los productos ya cargados. Solo se puede borrar una editorial si no tiene productos.
         </p>
       </div>
       <Card>

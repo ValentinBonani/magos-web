@@ -66,8 +66,10 @@ Repo: https://github.com/ValentinBonani/magos-web
   adquisición** y el **% de ganancia**; el precio de venta = costo + % sobre el costo
   (costo $10.000 con 30% → $13.000), **sin redondeo**. No se edita a mano.
   - El % arranca con el **default de la editorial** elegida y se puede cambiar en cada
-    producto. Cambiar el default de una editorial **no** modifica los productos ya
-    cargados.
+    producto. Al cambiar el default de una editorial, el panel pregunta si aplicarlo a
+    los productos ya cargados (2026-12-26): si se acepta, **todos** los de esa editorial
+    pasan al % nuevo (también los que tenían uno propio) y se recalcula su precio; si no,
+    vale solo para los nuevos. Los que no tienen costo conservan su precio.
   - Los productos cargados antes de esto conservan su precio de venta (costo vacío);
     al editarlos se pide el costo y desde ahí el precio pasa a ser el calculado.
 - **Editorial:** se elige de la lista de Editoriales del panel (no texto libre).
