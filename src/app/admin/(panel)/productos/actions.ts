@@ -1,6 +1,6 @@
 "use server";
 
-import { eq, like, or } from "drizzle-orm";
+import { eq, inArray, like, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import sharp from "sharp";
@@ -49,9 +49,17 @@ export async function uploadProductImage(formData: FormData): Promise<UploadResu
   return { path };
 }
 
-async function removeImageFiles(paths: string[]) {
+// Llamar después de guardar o borrar: un producto duplicado comparte las fotos con el
+// original, así que solo se borran del storage las que ya no usa ninguno.
+async function removeUnusedImageFiles(paths: string[]) {
   if (paths.length === 0) return;
-  await createAdminClient().storage.from(PRODUCT_IMAGES_BUCKET).remove(paths);
+  const used = new Set(
+    (await db.select({ path: productImages.path }).from(productImages).where(inArray(productImages.path, paths))).map(
+      (r) => r.path,
+    ),
+  );
+  const unused = paths.filter((p) => !used.has(p));
+  if (unused.length > 0) await createAdminClient().storage.from(PRODUCT_IMAGES_BUCKET).remove(unused);
 }
 
 // ---------- Productos ----------
@@ -294,7 +302,7 @@ export async function updateProduct(
   if (oldPaths === null) return { error: "El producto ya no existe." };
 
   // Borrar del storage las fotos que se sacaron.
-  await removeImageFiles(oldPaths.filter((p) => !images.includes(p)));
+  await removeUnusedImageFiles(oldPaths.filter((p) => !images.includes(p)));
 
   revalidatePath("/", "layout");
   redirect("/admin/productos?guardado=1");
@@ -311,7 +319,7 @@ export async function deleteProduct(id: string) {
     await tx.delete(products).where(eq(products.id, id));
     return imgs.map((r) => r.path);
   });
-  await removeImageFiles(paths);
+  await removeUnusedImageFiles(paths);
 
   revalidatePath("/", "layout");
   redirect("/admin/productos?borrado=1");

@@ -197,6 +197,9 @@ el cliente paga). Medidas:
   Supabase y corriendo `scripts/make-admin.mjs <email>`.
 - **Productos:** alta/edición/baja con fotos, stock, precio y demás campos de la ficha.
   Categorías editables.
+  - **Duplicar (2026-12-26):** desde el detalle de un producto se abre el alta con todos sus
+    datos y fotos, menos el stock (arranca en 0). Para el mismo juego en otro idioma. Las dos
+    fichas comparten las fotos: se borran del bucket cuando ya no las usa ninguna.
 - **Editoriales:** alta/edición/baja con nombre y % de ganancia por defecto. Renombrar
   actualiza sus productos; solo se borra si no tiene productos.
 - **Pedidos:** ver comprobantes, confirmar pagos, confirmar pedidos en efectivo, marcar
