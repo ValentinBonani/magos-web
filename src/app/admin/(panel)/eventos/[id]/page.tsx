@@ -1,10 +1,10 @@
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { buttonVariants } from "@/components/ui/button";
 import { db } from "@/db";
-import { events } from "@/db/schema";
+import { events, eventTypes } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
 import { toArgentinaInputValue } from "@/lib/format";
 import { updateEvent } from "../actions";
@@ -17,6 +17,7 @@ export default async function EditEventPage({ params }: PageProps<"/admin/evento
   if (!z.uuid().safeParse(id).success) notFound();
   const [event] = await db.select().from(events).where(eq(events.id, id)).limit(1);
   if (!event) notFound();
+  const types = await db.select().from(eventTypes).orderBy(asc(eventTypes.createdAt));
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -35,6 +36,7 @@ export default async function EditEventPage({ params }: PageProps<"/admin/evento
       </div>
       <EventForm
         action={updateEvent.bind(null, event.id)}
+        types={types}
         event={{ ...event, startsAt: toArgentinaInputValue(event.startsAt) }}
       />
     </div>

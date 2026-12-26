@@ -6,25 +6,32 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
+import { EventTypeBadge } from "@/components/event-type-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { db } from "@/db";
-import { events } from "@/db/schema";
-import { isUpcoming } from "@/lib/events";
+import { events, eventTypes } from "@/db/schema";
+import { eventDetails, isUpcoming } from "@/lib/events";
 import { formatLongDateTime } from "@/lib/format";
 import { mapsUrl, SITE, whatsappUrl } from "@/lib/site";
 import { productImageUrl } from "@/lib/storage";
 
 const getEvent = cache(async (slug: string) => {
-  const [event] = await db.select().from(events).where(eq(events.slug, slug)).limit(1);
-  return event;
+  const [row] = await db
+    .select({ event: events, type: eventTypes })
+    .from(events)
+    .leftJoin(eventTypes, eq(events.typeId, eventTypes.id))
+    .where(eq(events.slug, slug))
+    .limit(1);
+  return row;
 });
 
 export async function generateMetadata({ params }: PageProps<"/eventos/[slug]">): Promise<Metadata> {
-  const event = await getEvent((await params).slug);
-  if (!event) return {};
+  const row = await getEvent((await params).slug);
+  if (!row) return {};
+  const { event } = row;
   const description = event.description.replace(/\s+/g, " ").slice(0, 160);
   return {
-    title: `${event.title} — Eventos — Magos del Sur`,
+    title: `${event.title} — Eventos y mesas — Magos del Sur`,
     description,
     openGraph: {
       title: event.title,
@@ -37,28 +44,44 @@ export async function generateMetadata({ params }: PageProps<"/eventos/[slug]">)
 export default async function EventPage({ params }: PageProps<"/eventos/[slug]">) {
   // "Próximo" o "pasado" depende de la hora: se arma en cada visita.
   await connection();
-  const event = await getEvent((await params).slug);
-  if (!event) notFound();
+  const row = await getEvent((await params).slug);
+  if (!row) notFound();
+  const { event, type } = row;
+  const details = eventDetails(event);
   const upcoming = isUpcoming(event.startsAt);
 
   return (
     <article className="mx-auto max-w-3xl space-y-6">
       <Link href="/eventos" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Todos los eventos
+        ← Eventos y mesas
       </Link>
 
       <header className="space-y-2">
-        {!upcoming && (
-          <span className="inline-block rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-            Evento pasado
-          </span>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {type && <EventTypeBadge name={type.name} color={type.color} />}
+          {!upcoming && (
+            <span className="inline-block rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+              Evento pasado
+            </span>
+          )}
+        </div>
         <h1 className="text-3xl font-semibold sm:text-4xl">{event.title}</h1>
         <p className="flex items-center gap-2 font-medium text-primary">
           <CalendarDays className="size-5 shrink-0" aria-hidden="true" />
           <span className="first-letter:uppercase">{formatLongDateTime(event.startsAt)} hs</span>
         </p>
       </header>
+
+      {details.length > 0 && (
+        <dl className="flex flex-wrap gap-x-8 gap-y-3 rounded-2xl border bg-card px-5 py-4">
+          {details.map((d) => (
+            <div key={d.label}>
+              <dt className="text-sm text-muted-foreground">{d.label}</dt>
+              <dd className="font-medium">{d.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
 
       {event.imagePath && (
         // La foto entera (suelen ser flyers, a veces verticales), sin recortar.

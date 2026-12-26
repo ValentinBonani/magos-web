@@ -183,6 +183,13 @@
       "when": 1798044166710,
       "tag": "0025_pago_dividido",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798292872169,
+      "tag": "0026_tipos_de_evento",
+      "breakpoints": true
     }
   ]
 }

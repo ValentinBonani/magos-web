@@ -61,7 +61,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     title: "Web",
     items: [
       { href: "/admin/destacados", label: "Destacados", icon: Star },
-      { href: "/admin/eventos", label: "Eventos", icon: CalendarDays },
+      { href: "/admin/eventos", label: "Eventos y mesas", icon: CalendarDays },
       { href: "/admin/configuracion", label: "Configuración", icon: Settings },
     ],
   },

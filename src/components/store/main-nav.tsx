@@ -20,7 +20,7 @@ function useCloseOnNavigate(pathname: string, close: () => void) {
   }
 }
 
-const itemClass = "rounded-full px-3 py-1.5 text-sm font-medium transition-colors hover:bg-muted";
+const itemClass = "rounded-full whitespace-nowrap px-3 py-1.5 text-sm font-medium transition-colors hover:bg-muted";
 const activeClass = "bg-primary/10 text-primary";
 
 // Grupo desplegable del menú de escritorio: se abre al pasar el mouse

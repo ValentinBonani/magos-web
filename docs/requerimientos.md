@@ -85,7 +85,7 @@ Repo: https://github.com/ValentinBonani/magos-web
   producto aparte y la diferencia se aclara en el título o la descripción.
 
 ### Estructura del sitio
-- **Menú principal:** Juegos ▾ (Juegos de mesa, Juegos de rol) · TCG ▾ (Magic, Pokémon) · Accesorios · Eventos · Nosotros · Contacto. Los grupos se despliegan al pasar el mouse (2026-12-06).
+- **Menú principal:** Juegos ▾ (Juegos de mesa, Juegos de rol) · TCG ▾ (Magic, Pokémon) · Accesorios · Eventos y mesas · Nosotros · Contacto. Los grupos se despliegan al pasar el mouse (2026-12-06).
 - **Modo oscuro (2026-12-06):** en la tienda y en el panel. Sigue la preferencia del
   sistema; si no se detecta, arranca en oscuro. Botón sol/luna en la cabecera para
   cambiarlo a mano (se recuerda en el navegador). Estilo "mágico": grises oscuros con
@@ -102,16 +102,26 @@ Repo: https://github.com/ValentinBonani/magos-web
   - Magic y Pokémon: Sobres, Mazos (propuesta).
 - **Nosotros** y **Contacto**: páginas institucionales (contenido a definir).
 
-### Eventos
+### Eventos y mesas
 - Sección para anunciar los eventos del local (torneos, noches de juego,
   presentaciones). Se cargan y editan desde el panel.
 - **Datos:** título, descripción, fecha y hora (obligatorios); imagen (opcional).
 - **Sin inscripción desde la web:** si hace falta, se maneja por mensajería.
-- **Orden:** arriba los próximos eventos; más abajo una sección de eventos pasados.
+- **Tipos (2026-12-26):** cada evento tiene un tipo, configurable desde el panel (nombre y
+  color). Iniciales: Evento general y Mesa de Rol. Un tipo con eventos no se puede borrar.
+- **Datos opcionales (2026-12-26):** sistema de juego, quién dirige, cupos y precio por
+  persona (0 = gratis). Los cupos son informativos: se anotan por WhatsApp.
+- **Repetición (2026-12-26):** al crear se puede repetir cada semana (hasta 26 fechas); se
+  crea un evento por fecha y después cada uno se edita o borra por separado.
+- **Calendario (2026-12-26, reemplaza al listado):** mes actual y siguiente, semana de lunes
+  a domingo. Hoy va recuadrado y con la palabra "Hoy"; los días con eventos, en violeta (los
+  ya pasados, más apagados) con un puntito del color de cada tipo. Al pasar el mouse o tocar
+  un día se ve la miniatura de sus eventos, con link a cada uno. Arriba, filtro por tipo.
+  No hay lista de eventos pasados; sus páginas siguen andando.
 - **Página de cada evento (2026-12-07):** al hacer clic en un evento se abre su página
   (`/eventos/<título>-<fecha>`, ej. `/eventos/torneo-de-magic-2026-12-14`) con la foto
   entera, la descripción completa y, si es próximo, el lugar y "Consultar por WhatsApp".
-  En el listado se muestra un resumen de la descripción. El link no cambia si se edita
+  El link no cambia si se edita
   el evento.
 
 ### Listado, búsqueda y filtros

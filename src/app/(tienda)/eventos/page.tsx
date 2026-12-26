@@ -1,99 +1,82 @@
-import { asc, desc, gte, lt } from "drizzle-orm";
+import { and, asc, eq, gte, lt } from "drizzle-orm";
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
 import { connection } from "next/server";
 import { db } from "@/db";
-import { events, type Event } from "@/db/schema";
-import { STILL_UPCOMING_MS } from "@/lib/events";
-import { formatLongDateTime } from "@/lib/format";
+import { events, eventTypes } from "@/db/schema";
+import { eventDetails } from "@/lib/events";
+import { formatTime, fromArgentinaInputValue, toArgentinaInputValue } from "@/lib/format";
 import { instagramUrl, SITE } from "@/lib/site";
 import { productImageUrl } from "@/lib/storage";
-import { cn } from "@/lib/utils";
+import { EventCalendar } from "./event-calendar";
 
-export const metadata: Metadata = { title: "Eventos — Magos del Sur" };
+export const metadata: Metadata = { title: "Eventos y mesas — Magos del Sur" };
 
-const PAST_LIMIT = 12;
-
-// Tarjeta del listado: toda la tarjeta lleva a la página del evento.
-function EventCard({ event, past = false }: { event: Event; past?: boolean }) {
-  return (
-    <Link
-      href={`/eventos/${event.slug}`}
-      className={cn(
-        "group block overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md",
-        past && "opacity-75 hover:opacity-100",
-      )}
-    >
-      <article>
-        {event.imagePath && (
-          <div className="relative aspect-[2/1] bg-muted">
-            <Image
-              src={productImageUrl(event.imagePath)}
-              alt=""
-              fill
-              sizes="(min-width: 640px) 600px, 100vw"
-              className="object-cover"
-            />
-          </div>
-        )}
-        <div className="space-y-2 p-4">
-          <p className="text-sm font-medium text-primary first-letter:uppercase">
-            {formatLongDateTime(event.startsAt)} hs
-          </p>
-          <h2 className="text-lg font-semibold group-hover:underline">{event.title}</h2>
-          <p className="line-clamp-3 whitespace-pre-line text-muted-foreground">{event.description}</p>
-          <span className="inline-block text-sm font-medium text-primary">Ver más →</span>
-        </div>
-      </article>
-    </Link>
-  );
+// "2026-12" + 1 -> "2027-01"
+function addMonths(month: string, n: number) {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
 }
 
-async function getEvents() {
-  // Se arma en cada visita: qué es "próximo" depende de la hora.
+async function getCalendar() {
+  // Se arma en cada visita: el día y el mes actuales dependen de la hora.
   await connection();
-  const cutoff = new Date(Date.now() - STILL_UPCOMING_MS);
-  return Promise.all([
-    db.select().from(events).where(gte(events.startsAt, cutoff)).orderBy(asc(events.startsAt)),
-    db.select().from(events).where(lt(events.startsAt, cutoff)).orderBy(desc(events.startsAt)).limit(PAST_LIMIT),
+  const today = toArgentinaInputValue(new Date()).slice(0, 10);
+  const month = today.slice(0, 7);
+  const months = [month, addMonths(month, 1)];
+  const from = fromArgentinaInputValue(`${month}-01T00:00`)!;
+  const to = fromArgentinaInputValue(`${addMonths(month, 2)}-01T00:00`)!;
+
+  const [rows, types] = await Promise.all([
+    db
+      .select({ event: events, type: eventTypes })
+      .from(events)
+      .leftJoin(eventTypes, eq(events.typeId, eventTypes.id))
+      .where(and(gte(events.startsAt, from), lt(events.startsAt, to)))
+      .orderBy(asc(events.startsAt)),
+    db
+      .select({ id: eventTypes.id, name: eventTypes.name, color: eventTypes.color })
+      .from(eventTypes)
+      .orderBy(asc(eventTypes.createdAt)),
   ]);
+
+  return {
+    today,
+    months,
+    types,
+    events: rows.map(({ event, type }) => ({
+      slug: event.slug,
+      title: event.title,
+      day: toArgentinaInputValue(event.startsAt).slice(0, 10),
+      time: formatTime(event.startsAt),
+      imageUrl: event.imagePath ? productImageUrl(event.imagePath) : null,
+      type: type && { id: type.id, name: type.name, color: type.color },
+      details: eventDetails(event),
+    })),
+  };
 }
 
 export default async function EventsPage() {
-  const [upcoming, past] = await getEvents();
+  const calendar = await getCalendar();
 
-  // Columna de 600 px: tarjetas ~22% más chicas que el ancho de contenido de antes (768).
   return (
-    <div className="mx-auto max-w-[600px] space-y-8">
-      <h1 className="text-3xl font-semibold">Eventos</h1>
-
-      {upcoming.length === 0 ? (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <div className="space-y-1">
+        <h1 className="text-3xl font-semibold">Eventos y mesas</h1>
         <p className="text-muted-foreground">
-          Por ahora no hay eventos programados. Seguinos en{" "}
-          <a href={instagramUrl} target="_blank" rel="noopener" className="text-primary hover:underline">
-            Instagram (@{SITE.instagram})
-          </a>{" "}
-          para enterarte de los próximos.
+          {calendar.events.length > 0 ? (
+            "Los días en violeta tienen algo programado: elegí uno para ver qué hay."
+          ) : (
+            <>
+              Por ahora no hay nada programado para estos dos meses. Seguinos en{" "}
+              <a href={instagramUrl} target="_blank" rel="noopener" className="text-primary hover:underline">
+                Instagram (@{SITE.instagram})
+              </a>{" "}
+              para enterarte de lo próximo.
+            </>
+          )}
         </p>
-      ) : (
-        <div className="space-y-6">
-          {upcoming.map((e) => (
-            <EventCard key={e.id} event={e} />
-          ))}
-        </div>
-      )}
-
-      {past.length > 0 && (
-        <section className="space-y-4 border-t pt-8">
-          <h2 className="text-xl font-semibold">Eventos pasados</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {past.map((e) => (
-              <EventCard key={e.id} event={e} past />
-            ))}
-          </div>
-        </section>
-      )}
+      </div>
+      <EventCalendar {...calendar} />
     </div>
   );
 }

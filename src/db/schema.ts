@@ -314,7 +314,16 @@ export const settings = pgTable(
   ],
 ).enableRLS();
 
-// ---------- Eventos del local (torneos, noches de juego...) ----------
+// ---------- Eventos y mesas del local (torneos, noches de juego, mesas de rol...) ----------
+
+// Tipos de evento, configurables en /admin/eventos/tipos. El color (#rrggbb) es el del
+// puntito que los distingue en el calendario de la tienda.
+export const eventTypes = pgTable("event_types", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull().unique(),
+  color: text("color").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}).enableRLS();
 
 export const events = pgTable(
   "events",
@@ -326,7 +335,15 @@ export const events = pgTable(
     slug: text("slug").notNull().unique(),
     description: text("description").notNull(),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
-    // Foto opcional, en el bucket "product-images".
+    // Obligatorio en el formulario del panel; un tipo con eventos no se puede borrar.
+    typeId: uuid("type_id").references(() => eventTypes.id, { onDelete: "restrict" }),
+    // Datos opcionales, pensados para las mesas de rol. Precio en pesos (0 = gratis).
+    gameSystem: text("game_system"),
+    host: text("host"),
+    seats: integer("seats"),
+    price: integer("price"),
+    // Foto opcional, en el bucket "product-images". Los eventos creados con "repetir cada
+    // semana" comparten la misma: se borra del bucket cuando ya no la usa ninguno.
     imagePath: text("image_path"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -358,6 +375,7 @@ export const blockedContacts = pgTable(
   (t) => [uniqueIndex("blocked_contacts_kind_value_idx").on(t.kind, t.value)],
 ).enableRLS();
 
+export type EventType = typeof eventTypes.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type Product = typeof products.$inferSelect;
 export type Publisher = typeof publishers.$inferSelect;

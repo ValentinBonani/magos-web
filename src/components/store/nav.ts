@@ -18,7 +18,7 @@ export const NAV_MENU: NavItem[] = [
     ],
   },
   { href: "/accesorios", label: "Accesorios" },
-  { href: "/eventos", label: "Eventos" },
+  { href: "/eventos", label: "Eventos y mesas" },
   { href: "/nosotros", label: "Nosotros" },
   { href: "/contacto", label: "Contacto" },
 ];

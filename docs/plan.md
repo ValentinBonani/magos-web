@@ -348,6 +348,17 @@ Pasos:
 - Prueba automática (10 casos) OK. ⬜ Prueba del dueño. ✅ Al publicar se volvió a correr
   la carga de `0025` para las ventas registradas entre la migración y el deploy.
 
+### Eventos y mesas: tipos y calendario · 🟡 en curso (2026-12-26; requerimientos: "Eventos y mesas")
+- ✅ Migración `0026_tipos_de_evento` (aplicada): tabla `event_types` (Evento general y
+  Mesa de Rol) y en `events` el tipo, sistema, quién dirige, cupos y precio.
+- ✅ Panel: `/admin/eventos/tipos` (agregar, editar, borrar si no tiene eventos), campos
+  nuevos en el formulario y "Repetir cada semana" al crear. Los repetidos comparten la foto:
+  se borra del bucket cuando ya no la usa ninguno.
+- ✅ Tienda: `/eventos` pasa a "Eventos y mesas", con calendario de dos meses
+  (`event-calendar.tsx`), miniatura al pasar el mouse o tocar, y filtro por tipo.
+- Calendario probado en Chrome (escritorio y celular) con datos de prueba. ✅ Publicado (2026-12-26).
+  ⬜ Prueba del dueño (cargar, repetir y borrar desde el panel).
+
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).
 - Eventos (próximos arriba, pasados abajo).

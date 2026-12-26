@@ -26,6 +26,18 @@ export function formatLongDateTime(date: Date) {
   return longDateFormatter.format(date);
 }
 
+const timeFormatter = new Intl.DateTimeFormat("es-AR", {
+  timeZone: TIME_ZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+// "18:00" en horario de Argentina.
+export function formatTime(date: Date) {
+  return timeFormatter.format(date);
+}
+
 // Para <input type="datetime-local">: "2026-10-25T18:00" en horario de Argentina.
 export function toArgentinaInputValue(date: Date) {
   const parts = Object.fromEntries(
