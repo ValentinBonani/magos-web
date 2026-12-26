@@ -10,7 +10,7 @@ import {
   SECTION_LABELS,
   type Section,
 } from "@/db/schema";
-import { recentMissingSearches, recentViewsByProduct } from "@/lib/analytics-stats";
+import { recentVisits } from "@/lib/analytics-stats";
 import { LOW_STOCK_THRESHOLD } from "@/lib/low-stock";
 import { groupKey } from "@/lib/product-requests";
 import { SOLD_STATUSES } from "@/lib/stats";
@@ -157,10 +157,10 @@ export function buildRestock(
 }
 
 // Búsquedas sin resultado que siguen sin tener un producto que coincida (si ya se cargó, no van).
-function stillMissing<T extends { query: string }>(searches: T[], catalog: { name: string }[]) {
+function stillMissing<T extends { key: string }>(searches: T[], catalog: { name: string }[]) {
   const names = catalog.map((p) => groupKey(p.name));
   return searches.filter((s) => {
-    const words = groupKey(s.query).split(" ").filter(Boolean);
+    const words = groupKey(s.key).split(" ").filter(Boolean);
     return !names.some((name) => words.every((w) => name.includes(w)));
   });
 }
@@ -169,7 +169,7 @@ export async function loadRestock(months: RestockPeriod, today?: string) {
   const since = new Date();
   since.setMonth(since.getMonth() - months);
 
-  const [catalog, sales, requests, viewsById, searches] = await Promise.all([
+  const [catalog, sales, requests, recent] = await Promise.all([
     db
       .select({
         id: products.id,
@@ -204,13 +204,12 @@ export async function loadRestock(months: RestockPeriod, today?: string) {
       .from(productRequests)
       .leftJoin(publishers, eq(publishers.id, productRequests.publisherId))
       .where(eq(productRequests.status, "pendiente")),
-    recentViewsByProduct(today),
-    recentMissingSearches(today),
+    recentVisits(today),
   ]);
 
   const soldById = new Map(sales.map((s) => [s.productId!, s.units]));
   return {
-    groups: buildRestock(catalog, soldById, months, requests, viewsById),
-    missingSearches: stillMissing(searches, catalog),
+    groups: buildRestock(catalog, soldById, months, requests, recent.viewsByProduct),
+    missingSearches: stillMissing(recent.missingSearches, catalog),
   };
 }

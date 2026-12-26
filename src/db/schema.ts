@@ -4,10 +4,12 @@ import {
   bigint,
   boolean,
   check,
+  date,
   index,
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -390,6 +392,20 @@ export const analyticsEvents = pgTable(
     mobile: boolean("mobile").notNull(),
   },
   (t) => [index("analytics_events_created_at_idx").on(t.createdAt), index("analytics_events_visit_idx").on(t.visitId)],
+).enableRLS();
+
+// Totales por día de lo que ya se borró de analytics_events (detalle: 90 días). Un día está
+// en una tabla o en la otra, nunca en las dos. Qué es cada fila: src/lib/analytics-stats.ts.
+export const analyticsDaily = pgTable(
+  "analytics_daily",
+  {
+    day: date("day", { mode: "string" }).notNull(),
+    kind: text("kind").notNull(),
+    key: text("key").notNull(),
+    visits: integer("visits").notNull(),
+    extra: integer("extra"),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.kind, t.key] })],
 ).enableRLS();
 
 // ---------- Contactos bloqueados (no pueden hacer pedidos en la web) ----------

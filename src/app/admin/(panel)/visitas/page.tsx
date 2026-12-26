@@ -4,15 +4,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { requireAdmin } from "@/lib/auth";
 import { PAGE_LABELS } from "@/lib/analytics";
 import {
-  topPages,
+  loadVisits,
+  MIN_VIEWS_WITHOUT_SALES,
+  top,
   topSearches,
   topViewedEvents,
-  MIN_VIEWS_WITHOUT_SALES,
   topViewedProducts,
   viewedWithoutSales,
-  visitCampaigns,
   visitsChart,
-  visitSources,
   visitTotals,
 } from "@/lib/analytics-stats";
 import { formatPrice } from "@/lib/format";
@@ -115,20 +114,19 @@ export default async function VisitsPage({ searchParams }: PageProps<"/admin/vis
   const period = resolvePeriod(params, today);
   const { from, to } = period;
 
-  const [totals, prev, chart, viewed, viewedEvents, pages, missing, found, sources, campaigns, unsold] = await Promise.all([
-    visitTotals(from, to),
-    visitTotals(period.prevFrom, period.prevTo),
+  const [data, prevData, chart] = await Promise.all([
+    loadVisits(from, to),
+    loadVisits(period.prevFrom, period.prevTo),
     visitsChart(from, to),
-    topViewedProducts(from, to),
-    topViewedEvents(from, to),
-    topPages(from, to),
-    topSearches(from, to, { missing: true }),
-    topSearches(from, to, { missing: false }),
-    visitSources(from, to),
-    visitCampaigns(from, to),
-    viewedWithoutSales(from, to),
   ]);
-  const conversion = (t: typeof totals) => (t.visits > 0 ? t.order / t.visits : 0);
+  const [viewed, viewedEvents, unsold] = await Promise.all([
+    topViewedProducts(data),
+    topViewedEvents(data),
+    viewedWithoutSales(data, from, to),
+  ]);
+  const totals = visitTotals(data);
+  const prev = visitTotals(prevData);
+  const conversion = (t: typeof totals) => (t.visitas > 0 ? t.pedido / t.visitas : 0);
   const change = { prevLabel: period.prevLabel, empty: "Sin datos" };
 
   return (
@@ -150,20 +148,20 @@ export default async function VisitsPage({ searchParams }: PageProps<"/admin/vis
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Tile title="Visitas" value={number.format(totals.visits)} note={`${percent(totals.mobile, totals.visits)} desde el celular`}>
-          <Change now={totals.visits} before={prev.visits} {...change} />
+        <Tile title="Visitas" value={number.format(totals.visitas)} note={`${percent(totals.celular, totals.visitas)} desde el celular`}>
+          <Change now={totals.visitas} before={prev.visitas} {...change} />
         </Tile>
         <Tile
           title="Páginas vistas"
-          value={number.format(totals.pageViews)}
-          note={`${totals.visits > 0 ? number.format(totals.pageViews / totals.visits) : "—"} por visita`}
+          value={number.format(totals.paginas)}
+          note={`${totals.visitas > 0 ? number.format(totals.paginas / totals.visitas) : "—"} por visita`}
         >
-          <Change now={totals.pageViews} before={prev.pageViews} {...change} />
+          <Change now={totals.paginas} before={prev.paginas} {...change} />
         </Tile>
-        <Tile title="Visitas con pedido" value={number.format(totals.order)} note="Pedidos hechos, aunque después no se paguen">
-          <Change now={totals.order} before={prev.order} {...change} empty="Sin pedidos" />
+        <Tile title="Visitas con pedido" value={number.format(totals.pedido)} note="Pedidos hechos, aunque después no se paguen">
+          <Change now={totals.pedido} before={prev.pedido} {...change} empty="Sin pedidos" />
         </Tile>
-        <Tile title="Conversión" value={percent(totals.order, totals.visits)} note="De cada 100 visitas, cuántas hacen un pedido">
+        <Tile title="Conversión" value={percent(totals.pedido, totals.visitas)} note="De cada 100 visitas, cuántas hacen un pedido">
           <Change now={conversion(totals)} before={conversion(prev)} {...change} empty="Sin pedidos" />
         </Tile>
       </div>
@@ -179,13 +177,13 @@ export default async function VisitsPage({ searchParams }: PageProps<"/admin/vis
           <CardContent className="space-y-3">
             <h2 className="text-lg font-semibold">Camino a la compra</h2>
             <Bars
-              total={totals.visits}
+              total={totals.visitas}
               rows={[
-                { label: "Entraron a la web", value: totals.visits },
-                { label: "Vieron un producto", value: totals.product },
-                { label: "Agregaron al carrito", value: totals.cart },
+                { label: "Entraron a la web", value: totals.visitas },
+                { label: "Vieron un producto", value: totals.producto },
+                { label: "Agregaron al carrito", value: totals.carrito },
                 { label: "Llegaron al checkout", value: totals.checkout },
-                { label: "Hicieron un pedido", value: totals.order },
+                { label: "Hicieron un pedido", value: totals.pedido },
               ]}
             />
             <p className="text-xs text-muted-foreground">
@@ -197,13 +195,13 @@ export default async function VisitsPage({ searchParams }: PageProps<"/admin/vis
           <CardContent className="space-y-3">
             <h2 className="text-lg font-semibold">Contacto</h2>
             <Bars
-              total={totals.visits}
+              total={totals.visitas}
               rows={[
                 { label: "Tocaron WhatsApp", value: totals.whatsapp },
                 { label: "Tocaron Instagram", value: totals.instagram },
-                { label: "Tocaron cómo llegar", value: totals.map },
+                { label: "Tocaron cómo llegar", value: totals.mapa },
                 { label: "Tocaron el email", value: totals.email },
-                { label: "Mandaron un encargo", value: totals.request },
+                { label: "Mandaron un encargo", value: totals.encargo },
               ]}
             />
           </CardContent>
@@ -216,13 +214,13 @@ export default async function VisitsPage({ searchParams }: PageProps<"/admin/vis
           note="Candidatos para traer. También puede ser un nombre mal escrito."
           empty="No hubo búsquedas sin resultados en este período."
           columns={["Búsqueda", "Visitas"]}
-          rows={missing.map((s) => ({ key: s.query, name: s.query, values: [s.visits] }))}
+          rows={topSearches(data, { missing: true }).map((s) => ({ key: s.key, name: s.key, values: [s.visits] }))}
         />
         <List
           title="Lo más buscado"
           empty="No hubo búsquedas en este período."
           columns={["Búsqueda", "Visitas", "Resultados"]}
-          rows={found.map((s) => ({ key: s.query, name: s.query, values: [s.visits, s.results] }))}
+          rows={topSearches(data, { missing: false }).map((s) => ({ key: s.key, name: s.key, values: [s.visits, s.extra] }))}
         />
         <List
           title="Productos más vistos"
@@ -274,20 +272,20 @@ export default async function VisitsPage({ searchParams }: PageProps<"/admin/vis
           title="De dónde llegan"
           empty="No hubo visitas en este período."
           columns={["Origen", "Visitas", "Con pedido"]}
-          rows={sources.map((s) => ({ key: s.name, name: SOURCE_LABELS[s.name] ?? s.name, values: [s.visits, s.orders] }))}
+          rows={top(data.origen).map((s) => ({ key: s.key, name: SOURCE_LABELS[s.key] ?? s.key, values: [s.visits, s.extra] }))}
         />
         <List
           title="Campañas"
           note="Links terminados en ?utm_source=instagram&utm_campaign=nombre"
           empty="Nadie entró por un link de campaña en este período."
           columns={["Campaña", "Visitas", "Con pedido"]}
-          rows={campaigns.map((c) => ({ key: c.name, name: c.name, values: [c.visits, c.orders] }))}
+          rows={top(data.campania).map((c) => ({ key: c.key, name: c.key, values: [c.visits, c.extra] }))}
         />
         <List
           title="Otras páginas"
           empty="No hubo visitas en este período."
           columns={["Página", "Visitas"]}
-          rows={pages.map((p) => ({ key: p.path, name: PAGE_LABELS[p.path] ?? p.path, values: [p.visits] }))}
+          rows={top(data.pagina).map((p) => ({ key: p.key, name: PAGE_LABELS[p.key] ?? p.key, values: [p.visits] }))}
         />
       </div>
     </div>

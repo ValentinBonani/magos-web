@@ -159,8 +159,8 @@ export default async function RestockPage({ searchParams }: PageProps<"/admin/re
           </p>
           <ul className="divide-y rounded-lg border text-sm">
             {missingSearches.map((s) => (
-              <li key={s.query} className="flex justify-between gap-2 px-3 py-2">
-                <span className="font-medium">{s.query}</span>
+              <li key={s.key} className="flex justify-between gap-2 px-3 py-2">
+                <span className="font-medium">{s.key}</span>
                 <span className="text-muted-foreground">{s.visits === 1 ? "1 visita" : `${s.visits} visitas`}</span>
               </li>
             ))}

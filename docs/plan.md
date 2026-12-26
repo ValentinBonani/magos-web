@@ -375,8 +375,10 @@ Pasos:
 3. 🟡 **Cruces con el negocio:** ✅ "Muy vistos y sin ventas" en Visitas; visitas y búsquedas
    sin resultado en Reposición; resumen de 30 días en la ficha del producto del panel.
    ✅ Publicado (2026-12-26). ⬜ Revisar los topes (10 visitas, 30 días) con datos reales.
-4. ⬜ **Mantenimiento:** totales diarios y borrado del detalle a los 90 días (con la tarea
-   automática que ya existe). Sin email semanal (decidido por el dueño).
+4. ✅ **Mantenimiento** (2026-12-26): la tarea automática (`/api/cron/orders`) pasa los días
+   de más de 90 días a totales (`analytics_daily`) y borra su detalle; Visitas suma las dos
+   tablas. Sin email semanal (decidido por el dueño). El primer archivado real será a fines
+   de marzo de 2027: ⬜ revisar que haya corrido.
 - Opcional más adelante: "Los más vistos" en el inicio; Microsoft Clarity (grabaciones) si
   el embudo muestra abandono y no se entiende por qué.
 

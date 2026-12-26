@@ -490,7 +490,8 @@ quien vuelve otro día. Sin email semanal.
   un email o un teléfono se descartan. Aviso de privacidad en el pie.
 - **No se cuentan:** el panel, los admins con sesión iniciada, los bots conocidos ni la app
   local (usa la base real).
-- **Retención:** detalle 90 días; después quedan totales por día.
+- **Retención:** detalle 90 días; después quedan totales por día (si una visita cruza la
+  medianoche, cuenta una en cada día).
 - **Panel:** Ventas → "Visitas", con los mismos períodos que Estadísticas y comparación con
   el período anterior.
 - **Cruces (2026-12-26):** Reposición muestra las visitas de los últimos 30 días de cada
