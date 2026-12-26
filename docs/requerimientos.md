@@ -493,6 +493,11 @@ quien vuelve otro día. Sin email semanal.
 - **Retención:** detalle 90 días; después quedan totales por día.
 - **Panel:** Ventas → "Visitas", con los mismos períodos que Estadísticas y comparación con
   el período anterior.
+- **Cruces (2026-12-26):** Reposición muestra las visitas de los últimos 30 días de cada
+  producto (desempatan el orden, después de ventas y encargos) y las búsquedas sin
+  resultado que siguen sin producto; Visitas lista los "muy vistos y sin ventas" (con
+  stock, 10 visitas o más y 0 vendidos en el período, web y local); la ficha del producto
+  en el panel resume visitas, carrito y ventas de 30 días.
 - **Límite conocido:** no se puede unir una visita web con una compra en el local.
 
 ### Funcionalidades a futuro (no para el lanzamiento)

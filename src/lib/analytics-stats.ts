@@ -1,7 +1,7 @@
-import { and, desc, eq, gte, isNotNull, lt, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gt, gte, isNotNull, lt, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { analyticsEvents as a, events, products } from "@/db/schema";
-import { addDays, chartBuckets, TIME_ZONE } from "@/lib/stats";
+import { addDays, argentinaToday, chartBuckets, productSales, TIME_ZONE } from "@/lib/stats";
 
 // Consultas de la página Visitas del panel. Casi todo se cuenta en visitas (no en clics):
 // si alguien mira tres veces el mismo juego en una visita, cuenta una.
@@ -66,6 +66,62 @@ export async function topViewedProducts(from: string, to: string) {
     .having(sql`${views} > 0`)
     .orderBy(desc(views), products.name)
     .limit(TOP_LIMIT);
+}
+
+// Productos con stock que mucha gente mira y no se vendieron (ni en la web ni en el local)
+// en el período: para revisar precio, fotos o descripción.
+export const MIN_VIEWS_WITHOUT_SALES = 10;
+
+export async function viewedWithoutSales(from: string, to: string) {
+  const views = visitsWhere(sql`${a.kind} = 'pagina'`);
+  const [viewed, sales] = await Promise.all([
+    db
+      .select({ id: products.id, name: products.name, price: products.price, views, carts: visitsWhere(sql`${a.kind} = 'carrito'`) })
+      .from(a)
+      .innerJoin(products, eq(products.id, a.productId))
+      .where(and(between(from, to), eq(products.active, true), gt(products.stock, 0)))
+      .groupBy(products.id)
+      .having(sql`${views} >= ${MIN_VIEWS_WITHOUT_SALES}`)
+      .orderBy(desc(views), products.name),
+    productSales(from, to),
+  ]);
+  const sold = new Set(sales.map((s) => s.productId));
+  return viewed.filter((p) => !sold.has(p.id)).slice(0, TOP_LIMIT);
+}
+
+// ---------- Últimos 30 días (Reposición y ficha del producto) ----------
+
+export const RECENT_DAYS = 30;
+const recentFrom = (today: string) => addDays(today, 1 - RECENT_DAYS);
+
+// Visitas a la página de cada producto.
+export async function recentViewsByProduct(today = argentinaToday()) {
+  const rows = await db
+    .select({ id: a.productId, visits })
+    .from(a)
+    .where(and(between(recentFrom(today), today), eq(a.kind, "pagina"), isNotNull(a.productId)))
+    .groupBy(a.productId);
+  return new Map(rows.map((r) => [r.id!, r.visits]));
+}
+
+export async function recentMissingSearches(today = argentinaToday()) {
+  return topSearches(recentFrom(today), today, { missing: true });
+}
+
+export async function recentProductActivity(productId: string, today = argentinaToday()) {
+  const from = recentFrom(today);
+  const [[row], sales] = await Promise.all([
+    db
+      .select({
+        views: visitsWhere(sql`${a.kind} = 'pagina'`),
+        soldOutViews: visitsWhere(sql`${a.kind} = 'pagina' and ${a.soldOut}`),
+        carts: visitsWhere(sql`${a.kind} = 'carrito'`),
+      })
+      .from(a)
+      .where(and(between(from, today), eq(a.productId, productId))),
+    productSales(from, today),
+  ]);
+  return { ...row, sold: sales.find((s) => s.productId === productId)?.units ?? 0 };
 }
 
 export async function topViewedEvents(from: string, to: string) {

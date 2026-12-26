@@ -372,8 +372,9 @@ Pasos:
    sin resultado), productos, eventos y páginas más vistos, origen y campañas. El selector de
    período es compartido con Estadísticas. Verificado con datos de prueba (ya borrados).
    ✅ Publicado (2026-12-26). ⬜ Prueba del dueño.
-3. ⬜ **Cruces con el negocio:** muy vistos y poco vendidos; visitas a agotados y búsquedas
-   sin resultado en Reposición; visitas en la ficha del producto del panel.
+3. 🟡 **Cruces con el negocio:** ✅ "Muy vistos y sin ventas" en Visitas; visitas y búsquedas
+   sin resultado en Reposición; resumen de 30 días en la ficha del producto del panel.
+   ✅ Publicado (2026-12-26). ⬜ Revisar los topes (10 visitas, 30 días) con datos reales.
 4. ⬜ **Mantenimiento:** totales diarios y borrado del detalle a los 90 días (con la tarea
    automática que ya existe). Sin email semanal (decidido por el dueño).
 - Opcional más adelante: "Los más vistos" en el inicio; Microsoft Clarity (grabaciones) si

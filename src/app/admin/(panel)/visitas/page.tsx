@@ -7,12 +7,15 @@ import {
   topPages,
   topSearches,
   topViewedEvents,
+  MIN_VIEWS_WITHOUT_SALES,
   topViewedProducts,
+  viewedWithoutSales,
   visitCampaigns,
   visitsChart,
   visitSources,
   visitTotals,
 } from "@/lib/analytics-stats";
+import { formatPrice } from "@/lib/format";
 import { formatDateTime } from "@/lib/order-rules";
 import { argentinaToday, resolvePeriod } from "@/lib/stats";
 import { Change, PeriodPicker } from "../estadisticas/period";
@@ -112,7 +115,7 @@ export default async function VisitsPage({ searchParams }: PageProps<"/admin/vis
   const period = resolvePeriod(params, today);
   const { from, to } = period;
 
-  const [totals, prev, chart, viewed, viewedEvents, pages, missing, found, sources, campaigns] = await Promise.all([
+  const [totals, prev, chart, viewed, viewedEvents, pages, missing, found, sources, campaigns, unsold] = await Promise.all([
     visitTotals(from, to),
     visitTotals(period.prevFrom, period.prevTo),
     visitsChart(from, to),
@@ -123,6 +126,7 @@ export default async function VisitsPage({ searchParams }: PageProps<"/admin/vis
     topSearches(from, to, { missing: false }),
     visitSources(from, to),
     visitCampaigns(from, to),
+    viewedWithoutSales(from, to),
   ]);
   const conversion = (t: typeof totals) => (t.visits > 0 ? t.order / t.visits : 0);
   const change = { prevLabel: period.prevLabel, empty: "Sin datos" };
@@ -232,6 +236,21 @@ export default async function VisitsPage({ searchParams }: PageProps<"/admin/vis
               </Link>
             ),
             values: [p.views, p.carts, p.stock === 0 ? "Agotado" : p.stock],
+          }))}
+        />
+        <List
+          title="Muy vistos y sin ventas"
+          note={`Con stock, ${MIN_VIEWS_WITHOUT_SALES} visitas o más y ninguna venta en el período (web o local). Conviene revisar precio, fotos y descripción.`}
+          empty="Ningún producto está en esta situación."
+          columns={["Producto", "Visitas", "Al carrito", "Precio"]}
+          rows={unsold.map((p) => ({
+            key: p.id,
+            name: (
+              <Link href={`/admin/productos/${p.id}`} className="hover:underline">
+                {p.name}
+              </Link>
+            ),
+            values: [p.views, p.carts, formatPrice(p.price)],
           }))}
         />
         <List

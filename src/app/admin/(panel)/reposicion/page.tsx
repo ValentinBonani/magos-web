@@ -13,7 +13,7 @@ export default async function RestockPage({ searchParams }: PageProps<"/admin/re
   await requireAdmin();
   const sp = await searchParams;
   const months = RESTOCK_PERIODS.find((m) => String(m) === sp.meses) ?? DEFAULT_RESTOCK_PERIOD;
-  const allGroups = await loadRestock(months as RestockPeriod);
+  const { groups: allGroups, missingSearches } = await loadRestock(months as RestockPeriod);
   // Filtro por editorial / grupo (?grupo=<key>). Si ya no tiene nada para reponer, se ven todas.
   const selected = allGroups.find((g) => g.key === sp.grupo)?.key ?? "";
   const groups = selected ? allGroups.filter((g) => g.key === selected) : allGroups;
@@ -27,6 +27,7 @@ export default async function RestockPage({ searchParams }: PageProps<"/admin/re
         <p className="text-sm text-muted-foreground">
           Productos visibles con 1 unidad o menos, o a los que el stock no les alcanza para un mes al ritmo de
           venta del período. Primero lo que más se vendió. La cantidad sugerida cubre 2 meses de ventas.
+          Las visitas son a la página del producto en los últimos 30 días.
         </p>
       </div>
 
@@ -89,6 +90,7 @@ export default async function RestockPage({ searchParams }: PageProps<"/admin/re
                       <TableHead>Producto</TableHead>
                       <TableHead className="text-right">Stock</TableHead>
                       <TableHead className="text-right">Vendidos</TableHead>
+                      <TableHead className="text-right">Visitas</TableHead>
                       <TableHead className="text-right">Sugerido</TableHead>
                       <TableHead className="text-right">Costo</TableHead>
                       <TableHead>Encargos</TableHead>
@@ -110,6 +112,7 @@ export default async function RestockPage({ searchParams }: PageProps<"/admin/re
                           {i.stock === 0 ? "Agotado" : i.stock}
                         </TableCell>
                         <TableCell className="text-right">{i.sold}</TableCell>
+                        <TableCell className="text-right">{i.views}</TableCell>
                         <TableCell className="text-right font-medium">{i.sold > 0 ? i.suggested : "—"}</TableCell>
                         <TableCell className="text-right">{i.cost ? formatPrice(i.cost) : "—"}</TableCell>
                         <TableCell>
@@ -145,6 +148,24 @@ export default async function RestockPage({ searchParams }: PageProps<"/admin/re
             )}
           </section>
         ))
+      )}
+
+      {!selected && missingSearches.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-lg font-semibold">Buscaron y no encontraron</h2>
+          <p className="text-sm text-muted-foreground">
+            Búsquedas de la web sin resultados en los últimos 30 días, de productos que no tenemos. Puede haber nombres
+            mal escritos.
+          </p>
+          <ul className="divide-y rounded-lg border text-sm">
+            {missingSearches.map((s) => (
+              <li key={s.query} className="flex justify-between gap-2 px-3 py-2">
+                <span className="font-medium">{s.query}</span>
+                <span className="text-muted-foreground">{s.visits === 1 ? "1 visita" : `${s.visits} visitas`}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </div>
   );

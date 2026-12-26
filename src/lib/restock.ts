@@ -10,6 +10,7 @@ import {
   SECTION_LABELS,
   type Section,
 } from "@/db/schema";
+import { recentMissingSearches, recentViewsByProduct } from "@/lib/analytics-stats";
 import { LOW_STOCK_THRESHOLD } from "@/lib/low-stock";
 import { groupKey } from "@/lib/product-requests";
 import { SOLD_STATUSES } from "@/lib/stats";
@@ -45,6 +46,8 @@ export type RestockItem = RestockProductInput & {
   sold: number;
   suggested: number;
   requests: number;
+  // Visitas a su página en los últimos 30 días.
+  views: number;
 };
 
 export type RestockGroup = {
@@ -85,6 +88,7 @@ export function buildRestock(
   soldById: Map<string, number>,
   months: number,
   requests: RestockRequestInput[],
+  viewsById: Map<string, number> = new Map(),
 ): RestockGroup[] {
   const groups = new Map<string, RestockGroup>();
   const getGroup = (g: { key: string; label: string }) => {
@@ -100,7 +104,13 @@ export function buildRestock(
   for (const p of catalog) {
     const sold = soldById.get(p.id) ?? 0;
     if (!needsRestock(p.stock, sold, months)) continue;
-    const item: RestockItem = { ...p, sold, suggested: suggestedQuantity(p.stock, sold, months), requests: 0 };
+    const item: RestockItem = {
+      ...p,
+      sold,
+      suggested: suggestedQuantity(p.stock, sold, months),
+      requests: 0,
+      views: viewsById.get(p.id) ?? 0,
+    };
     listed.set(p.id, item);
     getGroup(groupOf(p)).items.push(item);
   }
@@ -126,7 +136,10 @@ export function buildRestock(
   }
 
   for (const g of groups.values()) {
-    g.items.sort((a, b) => b.sold - a.sold || b.requests - a.requests || a.stock - b.stock || a.name.localeCompare(b.name));
+    g.items.sort(
+      (a, b) =>
+        b.sold - a.sold || b.requests - a.requests || b.views - a.views || a.stock - b.stock || a.name.localeCompare(b.name),
+    );
     g.sold = g.items.reduce((s, i) => s + i.sold, 0);
     g.suggestedCost = g.items.reduce((s, i) => s + (i.cost ?? 0) * i.suggested, 0);
     g.unmatchedRequests = [...(unmatched.get(g.key)?.values() ?? [])].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
@@ -143,11 +156,20 @@ export function buildRestock(
   );
 }
 
-export async function loadRestock(months: RestockPeriod) {
+// Búsquedas sin resultado que siguen sin tener un producto que coincida (si ya se cargó, no van).
+function stillMissing<T extends { query: string }>(searches: T[], catalog: { name: string }[]) {
+  const names = catalog.map((p) => groupKey(p.name));
+  return searches.filter((s) => {
+    const words = groupKey(s.query).split(" ").filter(Boolean);
+    return !names.some((name) => words.every((w) => name.includes(w)));
+  });
+}
+
+export async function loadRestock(months: RestockPeriod, today?: string) {
   const since = new Date();
   since.setMonth(since.getMonth() - months);
 
-  const [catalog, sales, requests] = await Promise.all([
+  const [catalog, sales, requests, viewsById, searches] = await Promise.all([
     db
       .select({
         id: products.id,
@@ -182,8 +204,13 @@ export async function loadRestock(months: RestockPeriod) {
       .from(productRequests)
       .leftJoin(publishers, eq(publishers.id, productRequests.publisherId))
       .where(eq(productRequests.status, "pendiente")),
+    recentViewsByProduct(today),
+    recentMissingSearches(today),
   ]);
 
   const soldById = new Map(sales.map((s) => [s.productId!, s.units]));
-  return buildRestock(catalog, soldById, months, requests);
+  return {
+    groups: buildRestock(catalog, soldById, months, requests, viewsById),
+    missingSearches: stillMissing(searches, catalog),
+  };
 }
