@@ -523,6 +523,9 @@ Para regalar: sirve para cualquier compra, en la web o en el local (Mostrador y 
 - **Pago combinado en la web**, también con efectivo al retirar: el saldo queda tomado al
   hacer el pedido y vuelve si el pedido vence o se cancela.
 - **Cancelación:** se devuelve la plata solo si no se usó nada; si se usó, queda el saldo.
+- **Dar de baja (2026-12-30):** desde el detalle en el panel, para descartar el resto de una ya
+  usada en parte. La venta no cambia. Si después se cancela un pedido pagado con ella, lo
+  devuelto vuelve a valer.
 - **Estadísticas:** la venta cuenta al comprarla; la ganancia, al usarla. "Más vendidos" y
   Reposición cuentan el producto al usarla. La plata entra a la caja o al banco una sola vez,
   al comprarla.

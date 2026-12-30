@@ -94,6 +94,7 @@ export default async function GiftCardPage({ params }: PageProps<"/admin/gift-ca
         defaultEmail={card.recipientEmail || card.buyerEmail}
         canResend={status === "activa"}
         canVoid={!card.orderId && (status === "pendiente" || (status === "activa" && balance === card.amount))}
+        retireBalance={status === "activa" && balance < card.amount ? balance : null}
       />
       {card.orderId && status === "activa" && balance === card.amount && (
         <p className="text-sm text-muted-foreground">

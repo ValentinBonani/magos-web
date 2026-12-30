@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { requireAdmin } from "@/lib/auth";
 import { markGiftCardSent, sendGiftCardEmail } from "@/lib/gift-card-emails";
-import { findGiftCardByCode, getGiftCardDetail, GiftCardError, giftCardStatus, voidGiftCard } from "@/lib/gift-cards";
+import { findGiftCardByCode, getGiftCardDetail, GiftCardError, giftCardStatus, retireGiftCard, voidGiftCard } from "@/lib/gift-cards";
 
 export type ActionResult = { error?: string; ok?: string };
 
@@ -27,6 +27,21 @@ export async function voidCard(id: string, reason: string): Promise<ActionResult
   }
   revalidatePath("/admin/gift-cards", "layout");
   return { ok: "Gift card anulada." };
+}
+
+// Dar de baja una gift card ya usada en parte: se descarta el saldo que le queda.
+export async function retireCard(id: string, balance: number, reason: string): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = z.object({ id: z.uuid(), balance: z.number().int(), reason: reasonSchema }).safeParse({ id, balance, reason });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  try {
+    await db.transaction((tx) => retireGiftCard(tx, parsed.data.id, parsed.data.balance, parsed.data.reason));
+  } catch (error) {
+    if (error instanceof GiftCardError) return { error: error.message };
+    throw error;
+  }
+  revalidatePath("/admin/gift-cards", "layout");
+  return { ok: "Gift card dada de baja." };
 }
 
 export type GiftCardCheck = { error?: string; balance?: number };

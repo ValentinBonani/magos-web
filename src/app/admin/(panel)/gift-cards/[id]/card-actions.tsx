@@ -2,24 +2,28 @@
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { resendCard, voidCard, type ActionResult } from "../actions";
+import { formatPrice } from "@/lib/format";
+import { resendCard, retireCard, voidCard, type ActionResult } from "../actions";
 
 export function CardActions({
   id,
   defaultEmail,
   canResend,
   canVoid,
+  retireBalance,
 }: {
   id: string;
   defaultEmail: string;
   canResend: boolean;
   canVoid: boolean;
+  // Saldo que se pierde al darla de baja; null si no corresponde.
+  retireBalance: number | null;
 }) {
   const [result, setResult] = useState<ActionResult>({});
   const [pending, startTransition] = useTransition();
   const run = (action: () => Promise<ActionResult>) => startTransition(async () => setResult(await action()));
 
-  if (!canResend && !canVoid && !result.ok) return null;
+  if (!canResend && !canVoid && retireBalance === null && !result.ok) return null;
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
@@ -45,6 +49,21 @@ export function CardActions({
             }}
           >
             Anular
+          </Button>
+        )}
+        {retireBalance !== null && (
+          <Button
+            variant="destructive"
+            disabled={pending}
+            onClick={() => {
+              const reason = prompt(
+                `Se pierden los ${formatPrice(retireBalance)} que le quedan y el código deja de servir. No se puede volver atrás. ¿Motivo?`,
+                "Quedaba poco saldo",
+              );
+              if (reason?.trim()) run(() => retireCard(id, retireBalance, reason));
+            }}
+          >
+            Dar de baja
           </Button>
         )}
       </div>

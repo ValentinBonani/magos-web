@@ -103,10 +103,20 @@ export async function spendOrderGiftCardAgain(tx: Tx, orderId: string, amount: n
   await spendGiftCard(tx, used?.code ?? "", amount, { orderId });
 }
 
+// Lo que se devuelve tiene que poder usarse: si la habían dado de baja, vuelve a valer (solo
+// por lo devuelto).
+async function giveBack(tx: Tx, giftCardId: string, amount: number, use: GiftCardUse) {
+  await tx.insert(giftCardMovements).values({ giftCardId, kind: "devolucion", amount, ...use });
+  await tx
+    .update(giftCards)
+    .set({ voidedAt: null, voidReason: null })
+    .where(and(eq(giftCards.id, giftCardId), isNotNull(giftCards.voidedAt)));
+}
+
 // Devuelve una parte puntual: se borró un pago de una mesa abierta.
 export async function returnToGiftCard(tx: Tx, giftCardId: string, amount: number, use: GiftCardUse) {
   await lockCard(tx, eq(giftCards.id, giftCardId));
-  await tx.insert(giftCardMovements).values({ giftCardId, kind: "devolucion", amount, ...use });
+  await giveBack(tx, giftCardId, amount, use);
 }
 
 // Se canceló el pedido o se anuló la mesa: vuelve a cada gift card lo que se había usado ahí
@@ -128,7 +138,7 @@ export async function returnGiftCardUses(tx: Tx, use: GiftCardUse) {
       .select({ net: sql<number>`coalesce(sum(${giftCardMovements.amount}), 0)::int` })
       .from(giftCardMovements)
       .where(and(onlyUses, eq(giftCardMovements.giftCardId, id)));
-    if (net < 0) await tx.insert(giftCardMovements).values({ giftCardId: id, kind: "devolucion", amount: -net, ...use });
+    if (net < 0) await giveBack(tx, id, -net, use);
   }
 }
 
@@ -150,14 +160,32 @@ export async function voidGiftCard(tx: Tx, id: string, reason: string) {
   return voided;
 }
 
+// Dar de baja: se descarta lo que quedó de una gift card ya usada en parte (un resto que nadie
+// va a gastar). La venta no cambia. expectedBalance: el saldo que se vio al confirmar.
+export async function retireGiftCard(tx: Tx, id: string, expectedBalance: number, reason: string) {
+  const card = await lockCard(tx, eq(giftCards.id, id));
+  if (!card) throw new GiftCardError("La gift card no existe.");
+  if (card.voidedAt) throw new GiftCardError("La gift card ya está anulada.");
+  const balance = await balanceIn(tx, id);
+  if (balance !== expectedBalance) throw new GiftCardError("El saldo cambió. Recargá la página y revisalo.");
+  if (balance <= 0) throw new GiftCardError("La gift card no tiene saldo.");
+  if (balance === card.amount) throw new GiftCardError("Todavía no se usó: en lugar de darla de baja, anulala.");
+  await tx.insert(giftCardMovements).values({ giftCardId: id, kind: "anulacion", amount: -balance });
+  await tx.update(giftCards).set({ voidedAt: new Date(), voidReason: reason }).where(eq(giftCards.id, id));
+}
+
 // Se anula la venta con que se compraron: se anulan todas, o ninguna si alguna ya se usó.
 export async function voidOrderGiftCards(tx: Tx, orderId: string, reason: string) {
   const cards = await tx
-    .select({ id: giftCards.id })
+    .select({ id: giftCards.id, activatedAt: giftCards.activatedAt, voidedAt: giftCards.voidedAt })
     .from(giftCards)
-    .where(and(eq(giftCards.orderId, orderId), isNull(giftCards.voidedAt)))
+    .where(eq(giftCards.orderId, orderId))
     .orderBy(asc(giftCards.id));
-  for (const { id } of cards) await voidGiftCard(tx, id, reason);
+  for (const { id, activatedAt, voidedAt } of cards) {
+    // Activada y anulada con la venta en pie: se dio de baja después de usarse.
+    if (voidedAt && activatedAt) throw new GiftCardError("No se puede anular: la gift card ya se usó y se dio de baja.");
+    if (!voidedAt) await voidGiftCard(tx, id, reason);
+  }
 }
 
 // Se acreditó el pago de la compra: activa sus gift cards. Si el pedido había vencido y el
