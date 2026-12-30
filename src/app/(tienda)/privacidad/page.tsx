@@ -26,7 +26,8 @@ export default function PrivacyPage() {
         <h2 className="text-xl font-semibold">Los datos que nos dejás</h2>
         <p>
           Cuando hacés un pedido o un encargo te pedimos tus datos de contacto para poder responderte, avisarte cómo va y
-          entregártelo. Por seguridad, con cada pedido también guardamos la dirección IP, para frenar pedidos falsos.
+          entregártelo. Por seguridad, con cada pedido también guardamos la dirección IP, para frenar pedidos falsos. También la
+          guardamos por un día si se prueba un código de gift card que no existe.
         </p>
         <p>
           Podés pedirnos ver, corregir o borrar tus datos escribiendo a{" "}

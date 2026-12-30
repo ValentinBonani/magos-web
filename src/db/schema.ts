@@ -211,6 +211,9 @@ export const orders = pgTable(
     // negativo = se cobró menos que lo calculado.
     adjustment: integer("adjustment").notNull().default(0),
     total: integer("total").notNull(),
+    // Parte del total que se pagó con gift card. En plata se cobra total - giftCardAmount
+    // (ver amountDue). El detalle por medio está en order_payments.
+    giftCardAmount: integer("gift_card_amount").notNull().default(0),
     // true mientras el pedido tiene descontado el stock de sus productos.
     stockReserved: boolean("stock_reserved").notNull().default(false),
     // Si no avanza antes de esta fecha, se cancela solo (null = no vence).
@@ -241,6 +244,7 @@ export const orders = pgTable(
     index("orders_status_idx").on(t.status),
     index("orders_created_at_idx").on(t.createdAt),
     index("orders_email_idx").on(t.customerEmail),
+    check("orders_gift_card_amount", sql`${t.giftCardAmount} between 0 and greatest(${t.total}, 0)`),
   ],
 ).enableRLS();
 
@@ -275,7 +279,7 @@ export const orderItems = pgTable(
 
 // Cómo se cobró una venta del mostrador: una fila por medio (puede pagarse con varios).
 // Cada parte lleva el descuento de su medio sobre la porción de productos. Las ventas
-// web no tienen filas acá (se cobran con un solo medio: orders.paymentMethod).
+// web solo tienen filas si se usó una gift card (si no, orders.paymentMethod alcanza).
 export const orderPayments = pgTable(
   "order_payments",
   {
@@ -837,6 +841,18 @@ export const giftCardMovements = pgTable(
     index("gift_card_movements_session_idx").on(t.sessionId),
     check("gift_card_movements_sign", sql`(${t.kind} in ('carga', 'devolucion')) = (${t.amount} > 0) and ${t.amount} <> 0`),
   ],
+).enableRLS();
+
+// Códigos equivocados que se probaron en la web, para limitar los intentos por conexión.
+// Se borran al día siguiente.
+export const giftCardAttempts = pgTable(
+  "gift_card_attempts",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    ip: text("ip").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("gift_card_attempts_ip_idx").on(t.ip, t.createdAt)],
 ).enableRLS();
 
 export type GiftCard = typeof giftCards.$inferSelect;

@@ -1,7 +1,7 @@
 import type { Order, OrderItem } from "@/db/schema";
 import { escapeHtml, sendEmail } from "@/lib/email";
 import { formatPrice } from "@/lib/format";
-import { formatDateTime, PAYMENT_LABELS } from "@/lib/order-rules";
+import { amountDue, formatDateTime, PAYMENT_LABELS } from "@/lib/order-rules";
 import { SITE, siteUrl, whatsappUrl } from "@/lib/site";
 
 // Emails de pedidos. HTML simple con estilos en línea (los clientes de email no
@@ -43,19 +43,26 @@ function itemsTable(order: Order, items: Items) {
         `<tr><td style="padding:6px 0">${i.quantity} × ${escapeHtml(i.name)}</td><td align="right">${formatPrice(i.unitPrice * i.quantity)}</td></tr>`,
     )
     .join("");
+  // Una parte con gift card y otra con otro medio: cada una con su descuento.
+  const mixed = order.giftCardAmount > 0 && amountDue(order) > 0;
+  const row = (label: string, value: string) =>
+    `<tr><td style="padding:6px 0">${label}</td><td align="right">${value}</td></tr>`;
+  const giftCard = order.giftCardAmount > 0 ? row("Pagado con gift card", `− ${formatPrice(order.giftCardAmount)}`) : "";
+  const rest = mixed ? row(`<b>${PAYMENT_LABELS[order.paymentMethod]}</b>`, `<b>${formatPrice(amountDue(order))}</b>`) : "";
   const discount =
     order.discountAmount > 0
-      ? `<tr><td style="padding:6px 0;color:#666">Descuento ${order.discountPercent}%</td><td align="right" style="color:#666">− ${formatPrice(order.discountAmount)}</td></tr>`
+      ? `<tr><td style="padding:6px 0;color:#666">${mixed ? "Descuento" : `Descuento ${order.discountPercent}%`}</td><td align="right" style="color:#666">− ${formatPrice(order.discountAmount)}</td></tr>`
       : "";
   return `<table width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;border-top:1px solid #eee;border-bottom:1px solid #eee;font-size:14px">
 ${rows}${discount}
 <tr><td style="padding:8px 0;font-weight:bold">Total</td><td align="right" style="font-weight:bold">${formatPrice(order.total)}</td></tr>
+${giftCard}${rest}
 </table>`;
 }
 
 function bankBox(order: Order) {
   return `<div style="background:#f4f2f6;border-radius:8px;padding:12px 16px;margin:12px 0;font-size:14px;line-height:1.6">
-<b>Transferí ${formatPrice(order.total)} a:</b><br>
+<b>Transferí ${formatPrice(amountDue(order))} a:</b><br>
 Alias: <b>${escapeHtml(SITE.bank.alias)}</b><br>
 Titular: ${escapeHtml(SITE.bank.holder)}${SITE.bank.bank ? `<br>
 Banco: ${escapeHtml(SITE.bank.bank)}` : ""}
@@ -125,6 +132,7 @@ export async function sendOrderCancelledEmail(order: Order) {
     html: layout(
       `Pedido #${order.number} cancelado`,
       p(order.cancelReason ? escapeHtml(order.cancelReason) : "Tu pedido fue cancelado.") +
+        (order.giftCardAmount > 0 ? p(`Los ${formatPrice(order.giftCardAmount)} que usaste volvieron a tu gift card.`) : "") +
         p(
           `Si querés, podés hacer un pedido nuevo en la web o escribirnos por <a href="${whatsappUrl()}" style="color:${VIOLET}">WhatsApp</a>.`,
         ),
@@ -144,14 +152,14 @@ export async function sendPaymentConfirmedEmail(order: Order) {
   });
 }
 
-// Mercado Pago: pago acreditado al instante. Reemplaza al email de "recibimos tu pedido".
-export async function sendMpPaidEmail(order: Order, items: Items) {
+// Pagado al instante (Mercado Pago o gift card). Reemplaza al email de "recibimos tu pedido".
+export async function sendPaidOrderEmail(order: Order, items: Items) {
   return sendEmail({
     to: order.customerEmail,
     subject: `¡Gracias por tu compra! Pedido #${order.number}`,
     html: layout(
       "¡Pago confirmado!",
-      p(`¡Hola ${escapeHtml(order.customerName)}! Recibimos el pago de tu pedido <b>#${order.number}</b> por Mercado Pago.`) +
+      p(`¡Hola ${escapeHtml(order.customerName)}! Recibimos el pago de tu pedido <b>#${order.number}</b>${order.paymentMethod === "giftcard" ? " con tu gift card" : " por Mercado Pago"}.`) +
         p("Te avisamos por email cuando esté listo para retirar.") +
         itemsTable(order, items) +
         pickupInfo() +
@@ -168,7 +176,7 @@ export async function sendMpRefundedEmail(order: Order) {
     html: layout(
       "Te devolvimos el pago",
       p(
-        `Tu pago del pedido <b>#${order.number}</b> llegó después de que venciera la reserva, y mientras tanto los productos se vendieron. Ya pedimos la devolución de ${formatPrice(order.total)} a Mercado Pago; según el medio de pago puede tardar unos días en verse.`,
+        `Tu pago del pedido <b>#${order.number}</b> llegó después de que venciera la reserva, y mientras tanto ${order.giftCardAmount > 0 ? "se vendieron los productos o se usó el saldo de la gift card" : "los productos se vendieron"}. Ya pedimos la devolución de ${formatPrice(amountDue(order))} a Mercado Pago; según el medio de pago puede tardar unos días en verse.`,
       ) +
         p(`Disculpá las molestias. Escribinos por <a href="${whatsappUrl()}" style="color:${VIOLET}">WhatsApp</a> y vemos alternativas.`),
     ),
@@ -181,7 +189,7 @@ export async function sendCashConfirmedEmail(order: Order) {
     subject: `Tu pedido #${order.number} está reservado`,
     html: layout(
       "¡Pedido reservado!",
-      p(`Te reservamos los productos del pedido <b>#${order.number}</b>. Pagás ${formatPrice(order.total)} en efectivo al retirar.`) +
+      p(`Te reservamos los productos del pedido <b>#${order.number}</b>. Pagás ${formatPrice(amountDue(order))} en efectivo al retirar.`) +
         pickupInfo() +
         button(orderLink(order), "Ver mi pedido"),
     ),
@@ -196,7 +204,7 @@ export async function sendReadyForPickupEmail(order: Order) {
       "¡Tu pedido está listo!",
       p(`Ya podés pasar a retirar tu pedido <b>#${order.number}</b>.`) +
         (order.status === "confirmado" || order.paymentMethod === "efectivo"
-          ? p(`Recordá traer ${formatPrice(order.total)} en efectivo.`)
+          ? p(`Recordá traer ${formatPrice(amountDue(order))} en efectivo.`)
           : "") +
         pickupInfo(),
     ),
@@ -227,7 +235,7 @@ export async function sendAdminRefundFailedEmail(order: Order, paymentId: string
     html: layout(
       `Devolución pendiente — pedido #${order.number}`,
       p(
-        `${escapeHtml(order.customerName)} pagó ${formatPrice(order.total)} por Mercado Pago después de que venciera la reserva, y ya no hay stock. La devolución automática falló: hacela a mano desde Mercado Pago (pago <b>${escapeHtml(paymentId)}</b>).`,
+        `${escapeHtml(order.customerName)} pagó ${formatPrice(amountDue(order))} por Mercado Pago después de que venciera la reserva, y ya no hay stock${order.giftCardAmount > 0 ? " o saldo en la gift card" : ""}. La devolución automática falló: hacela a mano desde Mercado Pago (pago <b>${escapeHtml(paymentId)}</b>).`,
       ) + button(`${siteUrl()}/admin/pedidos/${order.id}`, "Ver en el panel"),
     ),
   });
@@ -259,7 +267,7 @@ export async function sendAdminReceiptEmail(order: Order) {
     subject: `Comprobante recibido — pedido #${order.number}`,
     html: layout(
       `Comprobante del pedido #${order.number}`,
-      p(`${escapeHtml(order.customerName)} subió el comprobante de ${formatPrice(order.total)}. Revisalo y confirmá el pago.`) +
+      p(`${escapeHtml(order.customerName)} subió el comprobante de ${formatPrice(amountDue(order))}. Revisalo y confirmá el pago.`) +
         button(`${siteUrl()}/admin/pedidos/${order.id}`, "Revisar en el panel"),
     ),
   });

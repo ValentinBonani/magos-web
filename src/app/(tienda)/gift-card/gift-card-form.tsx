@@ -202,7 +202,7 @@ export function GiftCardForm(props: {
           <span>Gift card</span>
           <span>{valid ? formatPrice(value) : "—"}</span>
         </div>
-        <p className="text-sm text-muted-foreground">Pagás lo mismo que vale. Para usarla en el local.</p>
+        <p className="text-sm text-muted-foreground">Pagás lo mismo que vale. Se usa en la web o en el local.</p>
         {state.error && <p className="text-sm text-destructive">{state.error}</p>}
         {/* Cada respuesta del servidor usa el token: se pide uno nuevo. */}
         {props.turnstileSiteKey && (

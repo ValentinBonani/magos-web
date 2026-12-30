@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 import { archiveOldAnalytics } from "@/lib/analytics-stats";
 import { deliverScheduledGiftCards } from "@/lib/gift-card-emails";
+import { deleteOldGiftCardAttempts } from "@/lib/gift-cards";
 import { processLowStockReport } from "@/lib/low-stock";
 import { processScheduledOrderTasks } from "@/lib/orders";
 
@@ -29,8 +30,9 @@ export async function POST(request: NextRequest) {
   let giftCardsSent = 0;
   try {
     giftCardsSent = await deliverScheduledGiftCards();
+    await deleteOldGiftCardAttempts();
   } catch (error) {
-    console.error("[gift cards] No se pudieron mandar las programadas:", error);
+    console.error("[gift cards] Falló la tarea de gift cards:", error);
   }
   const lowStockReportSent = await processLowStockReport();
   // Al final y sin cortar lo demás si falla: se reintenta en la próxima corrida.

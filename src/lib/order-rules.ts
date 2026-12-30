@@ -62,10 +62,15 @@ export function computeTotals(subtotal: number, discountPercent: number, shippin
   return { subtotal, discountPercent, discountAmount, shippingCost, total: subtotal - discountAmount + shippingCost };
 }
 
-// ---------- Pago con varios medios (mostrador) ----------
+// Lo que se cobra en plata: el total menos lo pagado con gift card.
+export function amountDue(order: { total: number; giftCardAmount: number }) {
+  return order.total - order.giftCardAmount;
+}
 
-export type PaymentPartInput = { method: CounterPaymentMethod; amount: number | null };
-export type PaymentPart = { method: CounterPaymentMethod; amount: number; discountPercent: number; discountAmount: number };
+// ---------- Pago con varios medios ----------
+
+export type PaymentPartInput<M extends PaymentMethod = CounterPaymentMethod> = { method: M; amount: number | null };
+export type PaymentPart<M extends PaymentMethod = CounterPaymentMethod> = { method: M; amount: number; discountPercent: number; discountAmount: number };
 
 // Reparte una venta del mostrador entre medios de pago. Todas las partes menos la última
 // traen lo que se paga con ese medio; la última paga "el resto". Cada parte lleva el
@@ -74,19 +79,19 @@ export type PaymentPart = { method: CounterPaymentMethod; amount: number; discou
 // p% × P / (P + E). Cada parte cubre un monto de lista (lo pagado + su descuento); el
 // resto de la lista lo paga la última parte, con el suyo. `adjustment` (precio final
 // cargado a mano) se suma a la última parte. Devuelve un error en texto si no cierra.
-export function splitPayment(
+export function splitPayment<M extends PaymentMethod>(
   productsSubtotal: number,
   extrasSubtotal: number,
-  parts: PaymentPartInput[],
-  percentFor: (method: CounterPaymentMethod) => number,
+  parts: PaymentPartInput<M>[],
+  percentFor: (method: M) => number,
   adjustment = 0,
-): { parts: PaymentPart[]; discountAmount: number; computed: number; total: number } | { error: string } {
+): { parts: PaymentPart<M>[]; discountAmount: number; computed: number; total: number } | { error: string } {
   if (parts.length === 0) return { error: "Elegí el medio de pago." };
   if (new Set(parts.map((p) => p.method)).size !== parts.length) return { error: "Hay un medio de pago repetido." };
   const list = productsSubtotal + extrasSubtotal;
   const share = list > 0 ? productsSubtotal / list : 0;
 
-  const result: PaymentPart[] = [];
+  const result: PaymentPart<M>[] = [];
   let covered = 0;
   for (const part of parts.slice(0, -1)) {
     if (part.amount === null || !Number.isInteger(part.amount) || part.amount <= 0) {
@@ -115,6 +120,57 @@ export function splitPayment(
   // Una parte en $0 al final (los primeros medios cubrieron todo): no se guarda.
   const kept = result.length > 1 && result.at(-1)!.amount === 0 && result.at(-1)!.discountAmount === 0 ? result.slice(0, -1) : result;
   return { parts: kept, discountAmount: totalDiscount, computed, total: computed + adjustment };
+}
+
+// Pedido web con gift card: cubre todo si el saldo alcanza; si no, se usa entera y el resto
+// se paga con el otro medio. Cada parte lleva su descuento.
+export function splitWebPayment(
+  subtotal: number,
+  method: PaymentMethod,
+  giftBalance: number,
+  percentFor: (method: PaymentMethod) => number,
+) {
+  const split = (parts: PaymentPartInput<PaymentMethod>[]) => {
+    const r = splitPayment(subtotal, 0, parts, percentFor);
+    return "error" in r ? null : r;
+  };
+  const single = (m: PaymentMethod) => split([{ method: m, amount: null }])!;
+  let result = single(method);
+  if (giftBalance > 0) {
+    const all = single("giftcard");
+    result =
+      all.total <= giftBalance
+        ? all
+        : (split([
+            { method: "giftcard", amount: giftBalance },
+            { method, amount: null },
+          ]) ?? {
+            // Por el redondeo, el saldo y su descuento pasan el total por un peso: cubre todo.
+            parts: [
+              {
+                method: "giftcard",
+                amount: giftBalance,
+                discountPercent: percentFor("giftcard"),
+                discountAmount: subtotal - giftBalance,
+              },
+            ],
+            discountAmount: subtotal - giftBalance,
+            computed: giftBalance,
+            total: giftBalance,
+          });
+  }
+  const giftCardAmount = result.parts.find((p) => p.method === "giftcard")?.amount ?? 0;
+  return {
+    parts: result.parts,
+    subtotal,
+    discountAmount: result.discountAmount,
+    // Con varios medios, el % efectivo (referencia: el detalle está en cada parte).
+    discountPercent:
+      result.parts.length === 1 ? result.parts[0].discountPercent : Math.round((100 * result.discountAmount) / Math.max(subtotal, 1)),
+    total: result.total,
+    giftCardAmount,
+    due: result.total - giftCardAmount,
+  };
 }
 
 const dateTimeFormatter = new Intl.DateTimeFormat("es-AR", {

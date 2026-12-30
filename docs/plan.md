@@ -392,13 +392,13 @@ Pasos:
 - ✅ Prueba del dueño en local (2026-12-29): OK. Subido a GitHub (deploy a producción).
 
 ### Gift cards · 🟡 en curso (2026-12-30; requerimientos: "Gift cards")
-- 🟡 1. Base y panel (migración `0029_gift_cards`, aplicada): `gift_cards` y
+- ✅ 1. Base y panel (migración `0029_gift_cards`, aplicada): `gift_cards` y
   `gift_card_movements` (el saldo es la suma de los movimientos); lógica en
   `src/lib/gift-cards.ts` (todo recibe la transacción de quien llama y bloquea la gift card).
   `/admin/gift-cards`: buscar, filtrar, ver saldo y movimientos, mandar por email, anular si
   no se usó. Montos y límites en Configuración. Prueba automática (20 casos y
-  usos simultáneos) OK. ⬜ Prueba del dueño.
-- 🟡 2. Local (migración `0030_gift_cards_local`, aplicada): medio de pago `giftcard`,
+  usos simultáneos) OK. ✅ Prueba del dueño en local (2026-12-30).
+- ✅ 2. Local (migración `0030_gift_cards_local`, aplicada): medio de pago `giftcard`,
   `order_items.is_gift_card` y `session_payments.gift_card_id`.
   - **Mostrador:** "Vender una gift card" (monto, de/para, email y dedicatoria opcionales) y
     pagar con una (código + "Ver saldo"; si no alcanza, pasa a varios medios). Con una gift
@@ -408,8 +408,8 @@ Pasos:
     anular una venta o mesa, o borrar un pago de mesa, devuelve el saldo.
   - **Caja, Cuentas y Estadísticas:** lo pagado con gift card no suma en ventas, caja ni
     banco; la ganancia cuenta al usarla. En Mostrador e Historial de mesas va aparte.
-  - Prueba automática (15 casos) OK. ⬜ Prueba del dueño.
-- 🟡 3. Venta web (migración `0031_gift_cards_web`, aplicada; **sin publicar hasta la 4**):
+  - Prueba automática (15 casos) OK. ✅ Prueba del dueño en local (2026-12-30).
+- 🟡 3. Venta web (migración `0031_gift_cards_web`, aplicada; se publica junto con la 4):
   - `/gift-card`: monto, para quién, email y día de envío (sale 9:00), dedicatoria, datos y
     pago (Mercado Pago o transferencia). Es un pedido con entrega "digital"
     (`createGiftCardOrder`): al acreditarse se activa y queda entregado. Link en el menú (en
@@ -421,9 +421,21 @@ Pasos:
   - **Anular:** una compra web paga se anula desde el pedido si no se usó (la plata se devuelve
     a mano). Si Mercado Pago devuelve el pago, se anula sola; si ya se usó, queda igual y hay
     que resolverlo a mano.
-  - Prueba automática (14 casos, con Mercado Pago y emails simulados) OK. ⬜ Prueba del dueño.
-- ⬜ 4. Uso en la web: código en el checkout, pago combinado y devolución del saldo. Se
-  publica junto con la 3. Actualizar el texto del email y de las páginas `/gift-card` y `/regalo` (hoy dicen que se usa en el local).
+  - Prueba automática (14 casos, con Mercado Pago y emails simulados) OK. ✅ Prueba del dueño en local (2026-12-30).
+- 🟡 4. Uso en la web (migración `0032_gift_cards_checkout`, aplicada; se publica junto con la 3):
+  - **Checkout:** "¿Tenés una gift card?" (código + "Aplicar"). Si alcanza, el pedido queda
+    pagado en el momento; si no, se usa entera y el resto va por el medio elegido, cada parte
+    con su descuento (`splitWebPayment`). Una por pedido. Si cambia el saldo o un precio
+    antes de confirmar, hay que volver a aplicarla.
+  - `orders.gift_card_amount`: la parte del total pagada con gift card; lo que se cobra en
+    plata es `amountDue(order)`. Mercado Pago cobra solo ese resto.
+  - **Saldo:** se toma al hacer el pedido y vuelve si vence, se cancela o falla Mercado Pago.
+    Si un pago de Mercado Pago llega tarde y el saldo ya se gastó, se devuelve la plata.
+  - **Límite:** 10 códigos equivocados por hora y conexión (`gift_card_attempts`, se borran al
+    día siguiente) y captcha en cada consulta.
+  - Prueba automática (16 casos, cuentas al azar y checkout en el navegador) OK. ✅ Prueba del
+    dueño en local (2026-12-30).
+- ⬜ Prueba del dueño con Mercado Pago en la web publicada.
 
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).

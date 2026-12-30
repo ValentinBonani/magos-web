@@ -6,7 +6,8 @@ import { SOLD_STATUSES } from "@/lib/stats";
 
 // Clientes = personas que hicieron pedidos en la web, reconocidas por el email (sin
 // importar mayúsculas). Incluye a quienes solo tienen pedidos cancelados. Lo gastado
-// cuenta solo los pedidos cobrados, igual que las estadísticas (sin envío).
+// cuenta solo los pedidos cobrados, igual que las estadísticas (sin envío ni lo
+// pagado con gift card).
 
 export const CUSTOMER_SORTS = [
   { key: "reciente", label: "Último pedido" },
@@ -28,7 +29,7 @@ const customerColumns = {
   phone: sql<string>`(array_agg(${orders.customerPhone} order by ${orders.createdAt} desc))[1]`,
   orders: sql<number>`count(*)::int`,
   paidOrders: sql<number>`(count(*) filter (where ${sold}))::int`,
-  spent: sql<number>`(coalesce(sum(${orders.total} - ${orders.shippingCost}) filter (where ${sold}), 0))::int`,
+  spent: sql<number>`(coalesce(sum(${orders.total} - ${orders.shippingCost} - ${orders.giftCardAmount}) filter (where ${sold}), 0))::int`,
   lastOrderAt: sql<Date>`max(${orders.createdAt})`.mapWith((v) => new Date(v)),
   firstOrderAt: sql<Date>`min(${orders.createdAt})`.mapWith((v) => new Date(v)),
 };
@@ -92,7 +93,7 @@ export async function getCustomer(email: string) {
     names: [...new Set(rows.map((o) => o.customerName.trim()))],
     orders: rows,
     paidOrders: paid.length,
-    spent: paid.reduce((s, o) => s + o.total - o.shippingCost, 0),
+    spent: paid.reduce((s, o) => s + o.total - o.shippingCost - o.giftCardAmount, 0),
   };
 }
 

@@ -8,7 +8,7 @@ import { orders, type GiftCard, type Order } from "@/db/schema";
 import { formatPrice } from "@/lib/format";
 import { giftCardUrl } from "@/lib/gift-card-emails";
 import { giftCardsOfOrder } from "@/lib/gift-cards";
-import { formatDateTime, PAYMENT_LABELS, PENDING_STATUSES, STATUS_LABELS } from "@/lib/order-rules";
+import { amountDue, formatDateTime, PAYMENT_LABELS, PENDING_STATUSES, STATUS_LABELS } from "@/lib/order-rules";
 import { getOrderItems, processMercadoPagoPayment } from "@/lib/orders";
 import { SITE, whatsappUrl } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,7 @@ function BankDetails({ order }: { order: Order }) {
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-lg bg-background p-3 text-sm">
       <dt className="text-muted-foreground">Monto</dt>
-      <dd className="font-semibold">{formatPrice(order.total)}</dd>
+      <dd className="font-semibold">{formatPrice(amountDue(order))}</dd>
       <dt className="text-muted-foreground">Alias</dt>
       <dd className="font-semibold select-all">{SITE.bank.alias}</dd>
       <dt className="text-muted-foreground">Titular</dt>
@@ -191,7 +191,7 @@ function NextStep({ order, giftCard }: { order: Order; giftCard: GiftCard | null
       return (
         <Box tone="success">
           <p>
-            <b>¡Tu pedido está reservado!</b> Pagás {formatPrice(order.total)} en efectivo cuando
+            <b>¡Tu pedido está reservado!</b> Pagás {formatPrice(amountDue(order))} en efectivo cuando
             retirás.
           </p>
         </Box>
@@ -209,7 +209,7 @@ function NextStep({ order, giftCard }: { order: Order; giftCard: GiftCard | null
         <Box tone="success">
           <p>
             <b>¡Tu pedido está listo!</b> Ya podés pasar a retirarlo
-            {order.paymentMethod === "efectivo" && <> (traé {formatPrice(order.total)} en efectivo)</>}.
+            {order.paymentMethod === "efectivo" && <> (traé {formatPrice(amountDue(order))} en efectivo)</>}.
           </p>
         </Box>
       );
@@ -266,6 +266,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/pe
         <h1 className="text-3xl font-semibold">Pedido #{order.number}</h1>
         <p className="text-muted-foreground">
           {digital && order.status === "entregado" ? "Pagado" : STATUS_LABELS[order.status]} · {PAYMENT_LABELS[order.paymentMethod]}
+          {order.giftCardAmount > 0 && order.paymentMethod !== "giftcard" && " + gift card"}
         </p>
       </div>
 
@@ -288,7 +289,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/pe
         </ul>
         {order.discountAmount > 0 && (
           <div className="flex justify-between border-t pt-2 text-sm text-green-700 dark:text-green-400">
-            <span>Descuento {order.discountPercent}%</span>
+            <span>{order.giftCardAmount > 0 && amountDue(order) > 0 ? "Descuentos" : `Descuento ${order.discountPercent}%`}</span>
             <span>− {formatPrice(order.discountAmount)}</span>
           </div>
         )}
@@ -296,6 +297,21 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/pe
           <span>Total</span>
           <span>{formatPrice(order.total)}</span>
         </div>
+        {order.giftCardAmount > 0 && (
+          <div className="space-y-1 text-sm">
+            <div className="flex justify-between">
+              <span>Gift card</span>
+              <span>− {formatPrice(order.giftCardAmount)}</span>
+            </div>
+            {amountDue(order) > 0 && (
+              <div className="flex justify-between font-semibold">
+                <span>{PAYMENT_LABELS[order.paymentMethod]}</span>
+                <span>{formatPrice(amountDue(order))}</span>
+              </div>
+            )}
+            {order.status === "cancelado" && <p className="text-muted-foreground">El saldo volvió a la gift card.</p>}
+          </div>
+        )}
       </section>
 
       {!digital && (

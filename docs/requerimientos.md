@@ -530,7 +530,7 @@ Para regalar: sirve para cualquier compra, en la web o en el local (Mostrador y 
   sumar, para no facturarlo dos veces.
 - **Eventos pagos:** se cobran como un tipo de turno especial en Mesas, así que se pueden
   pagar con gift card.
-- **Seguridad:** código de 12 caracteres al azar; captcha y límite de intentos en la web.
+- **Seguridad:** código de 12 caracteres al azar; captcha y límite de intentos en la web (10 códigos equivocados por hora y conexión).
 
 ### Funcionalidades a futuro (no para el lanzamiento)
 - Aviso automático de los Encargos cuando se carga stock del producto.

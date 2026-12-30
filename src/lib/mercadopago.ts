@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Order, OrderItem } from "@/db/schema";
+import { amountDue } from "@/lib/order-rules";
 import { siteUrl } from "@/lib/site";
 
 // Integración con Mercado Pago (Checkout Pro) por API REST, sin SDK.
@@ -44,11 +45,14 @@ export async function createPreference(order: Order, items: Pick<OrderItem, "nam
   const sum = items.reduce((s, i) => s + i.unitPrice * i.quantity, 0) - order.discountAmount + order.shippingCost;
   if (sum !== order.total) throw new Error(`Total inconsistente en el pedido #${order.number}`);
 
+  // Con una parte pagada con gift card se cobra solo el resto, en un renglón.
+  const charged = order.giftCardAmount > 0 ? [{ name: `Pedido #${order.number}`, quantity: 1, unitPrice: amountDue(order) }] : items;
+
   const preference = await mpFetch<{ id: string; init_point: string }>("/checkout/preferences", {
     method: "POST",
     idempotencyKey: `pref-${order.id}`,
     body: JSON.stringify({
-      items: items.map((i) => ({
+      items: charged.map((i) => ({
         title: i.name,
         quantity: i.quantity,
         unit_price: i.unitPrice,

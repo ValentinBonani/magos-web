@@ -225,6 +225,13 @@
       "when": 1798639735835,
       "tag": "0031_gift_cards_web",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798640381439,
+      "tag": "0032_gift_cards_checkout",
+      "breakpoints": true
     }
   ]
 }

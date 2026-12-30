@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { startTransition, useActionState, useEffect, useState } from "react";
+import { startTransition, useActionState, useEffect, useMemo, useState, useTransition } from "react";
 import { useCart } from "@/components/store/cart/cart-context";
 import { useCartProducts } from "@/components/store/cart/use-cart-products";
 import { Turnstile } from "@/components/store/turnstile";
@@ -10,10 +10,10 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatPrice } from "@/lib/format";
-import { computeTotals } from "@/lib/order-rules";
+import { splitWebPayment } from "@/lib/order-rules";
 import { cn } from "@/lib/utils";
 import { track } from "@/lib/track";
-import { placeOrder, type CheckoutState } from "./actions";
+import { applyGiftCard, placeOrder, type CheckoutState, type GiftCardResult } from "./actions";
 
 type Props = {
   transferDiscount: number;
@@ -36,6 +36,13 @@ export function CheckoutForm({ transferDiscount, cashDiscount, mercadoPagoEnable
   const [method, setMethod] = useState<Method>("transferencia");
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [state, formAction, pending] = useActionState<CheckoutState, FormData>(placeOrder, {});
+  const [giftCode, setGiftCode] = useState("");
+  const [giftCheck, setGiftCheck] = useState<GiftCardResult | null>(null);
+  const [checking, startChecking] = useTransition();
+  // El token del captcha sirve una sola vez: se pide otro después de cada uso (pedido o
+  // consulta de la gift card).
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- cambia a propósito con cada respuesta
+  const captchaRound = useMemo(() => ({}), [state, giftCheck]);
   const waitingCaptcha = turnstileSiteKey !== null && captchaToken === null;
   const errors = state.fieldErrors ?? {};
 
@@ -81,15 +88,26 @@ export function CheckoutForm({ transferDiscount, cashDiscount, mercadoPagoEnable
     );
   }
 
-  // Mercado Pago no tiene descuento.
-  const percent = method === "transferencia" ? transferDiscount : method === "efectivo" ? cashDiscount : 0;
-  const totals = computeTotals(subtotal, percent);
+  // Mercado Pago no tiene descuento; la gift card, el de transferencia.
+  const totals = splitWebPayment(subtotal, method, giftCheck?.balance ?? 0, (m) =>
+    m === "transferencia" || m === "giftcard" ? transferDiscount : m === "efectivo" ? cashDiscount : 0,
+  );
+  const usingGift = giftCheck?.balance != null;
+  const covered = usingGift && totals.due === 0;
+
+  function apply() {
+    if (!giftCode.trim() || waitingCaptcha) return;
+    startChecking(async () => setGiftCheck(await applyGiftCard(giftCode, captchaToken)));
+  }
 
   // onSubmit (y no action=) para que React no vacíe el formulario si hay errores.
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     formData.set("lines", JSON.stringify(rows.map((r) => ({ productId: r.productId, quantity: r.quantity }))));
+    if (usingGift) formData.set("giftCard", JSON.stringify({ code: giftCode, expectedDue: totals.due }));
+    // Los medios no se muestran si la gift card cubre todo.
+    formData.set("paymentMethod", method);
     if (captchaToken) formData.set("turnstileToken", captchaToken);
     startTransition(() => formAction(formData));
   }
@@ -155,40 +173,97 @@ export function CheckoutForm({ transferDiscount, cashDiscount, mercadoPagoEnable
           <p className="text-sm text-muted-foreground">Los envíos a domicilio llegan pronto.</p>
         </section>
 
-        <fieldset className="space-y-3 rounded-xl border p-4">
-          <legend className="px-1 font-semibold">¿Cómo vas a pagar?</legend>
-          {methods.map((m) => (
-            <label
-              key={m.value}
-              className={cn(
-                "flex cursor-pointer gap-3 rounded-lg border p-3 transition-colors",
-                method === m.value ? "border-primary bg-primary/5" : "hover:bg-muted/50",
-              )}
-            >
-              <input
-                type="radio"
-                name="paymentMethod"
-                value={m.value}
-                checked={method === m.value}
-                onChange={() => setMethod(m.value)}
-                className="mt-1 accent-primary"
-                required
+        <section className="space-y-3 rounded-xl border p-4">
+          <Label htmlFor="giftCode" className="text-base font-semibold">
+            ¿Tenés una gift card?
+          </Label>
+          {usingGift ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+              <p className="text-green-700 dark:text-green-400">
+                Aplicada: usás {formatPrice(totals.giftCardAmount)}
+                {giftCheck.balance! > totals.giftCardAmount &&
+                  ` y te quedan ${formatPrice(giftCheck.balance! - totals.giftCardAmount)}`}
+                .
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setGiftCheck(null);
+                  setGiftCode("");
+                }}
+                className="text-muted-foreground underline"
+              >
+                Quitar
+              </button>
+            </div>
+          ) : (
+            <div className="flex gap-2">
+              <Input
+                id="giftCode"
+                value={giftCode}
+                onChange={(e) => setGiftCode(e.target.value)}
+                onKeyDown={(e) => {
+                  // Enter aplica la gift card en lugar de mandar el pedido.
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    apply();
+                  }
+                }}
+                placeholder="ABCD-EFGH-JKMN"
+                autoComplete="off"
+                maxLength={40}
+                className="max-w-56 font-mono uppercase placeholder:normal-case"
               />
-              <span className="space-y-1">
-                <span className="flex flex-wrap items-center gap-2 font-medium">
-                  {m.title}
-                  {m.percent > 0 && (
-                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
-                      {m.percent}% de descuento
-                    </span>
-                  )}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={apply}
+                disabled={checking || pending || waitingCaptcha || !giftCode.trim()}
+              >
+                {checking ? "Buscando…" : "Aplicar"}
+              </Button>
+            </div>
+          )}
+          <FieldError message={giftCheck?.error} />
+          {covered && <p className="text-sm">Con la gift card cubrís todo el pedido: no tenés que pagar nada más.</p>}
+        </section>
+
+        {!covered && (
+          <fieldset className="space-y-3 rounded-xl border p-4">
+            <legend className="px-1 font-semibold">{usingGift ? "¿Cómo vas a pagar el resto?" : "¿Cómo vas a pagar?"}</legend>
+            {methods.map((m) => (
+              <label
+                key={m.value}
+                className={cn(
+                  "flex cursor-pointer gap-3 rounded-lg border p-3 transition-colors",
+                  method === m.value ? "border-primary bg-primary/5" : "hover:bg-muted/50",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="paymentMethod"
+                  value={m.value}
+                  checked={method === m.value}
+                  onChange={() => setMethod(m.value)}
+                  className="mt-1 accent-primary"
+                  required
+                />
+                <span className="space-y-1">
+                  <span className="flex flex-wrap items-center gap-2 font-medium">
+                    {m.title}
+                    {m.percent > 0 && (
+                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
+                        {m.percent}% de descuento
+                      </span>
+                    )}
+                  </span>
+                  <span className="block text-sm text-muted-foreground">{m.description}</span>
                 </span>
-                <span className="block text-sm text-muted-foreground">{m.description}</span>
-              </span>
-            </label>
-          ))}
-          <FieldError message={errors.paymentMethod} />
-        </fieldset>
+              </label>
+            ))}
+            <FieldError message={errors.paymentMethod} />
+          </fieldset>
+        )}
       </div>
 
       <aside className="h-fit space-y-3 rounded-xl border p-4 md:sticky md:top-28">
@@ -210,7 +285,7 @@ export function CheckoutForm({ transferDiscount, cashDiscount, mercadoPagoEnable
           </div>
           {totals.discountAmount > 0 && (
             <div className="flex justify-between text-green-700 dark:text-green-400">
-              <span>Descuento {totals.discountPercent}%</span>
+              <span>{totals.parts.length > 1 ? "Descuentos" : `Descuento ${totals.discountPercent}%`}</span>
               <span>− {formatPrice(totals.discountAmount)}</span>
             </div>
           )}
@@ -219,15 +294,27 @@ export function CheckoutForm({ transferDiscount, cashDiscount, mercadoPagoEnable
           <span>Total</span>
           <span>{formatPrice(totals.total)}</span>
         </div>
+        {usingGift && (
+          <div className="space-y-1 text-sm">
+            <div className="flex justify-between">
+              <span>Gift card</span>
+              <span>− {formatPrice(totals.giftCardAmount)}</span>
+            </div>
+            <div className="flex justify-between text-base font-semibold">
+              <span>Te queda por pagar</span>
+              <span>{formatPrice(totals.due)}</span>
+            </div>
+          </div>
+        )}
         {state.error && <p className="text-sm text-destructive">{state.error}</p>}
         {/* Cada respuesta del servidor usa el token: se pide uno nuevo. */}
-        {turnstileSiteKey && <Turnstile siteKey={turnstileSiteKey} onToken={setCaptchaToken} resetKey={state} />}
-        <Button type="submit" size="lg" className="w-full" disabled={pending || waitingCaptcha}>
+        {turnstileSiteKey && <Turnstile siteKey={turnstileSiteKey} onToken={setCaptchaToken} resetKey={captchaRound} />}
+        <Button type="submit" size="lg" className="w-full" disabled={pending || checking || waitingCaptcha}>
           {pending
             ? "Enviando pedido…"
             : waitingCaptcha
               ? "Verificando…"
-              : method === "mercadopago"
+              : method === "mercadopago" && !covered
                 ? "Ir a pagar"
                 : "Confirmar pedido"}
         </Button>

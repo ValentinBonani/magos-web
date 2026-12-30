@@ -75,12 +75,12 @@ async function bankCollectionsByDay(from: Date) {
   const day = (col: typeof orders.paidAt | typeof sessionPayments.createdAt) =>
     sql<string>`to_char(${col} at time zone ${TIME_ZONE}, 'YYYY-MM-DD')`;
   const [fromWeb, fromCounter, fromTables] = await Promise.all([
-    // Pedidos web cobrados (un solo medio).
+    // Pedidos web cobrados (un solo medio, sin la parte de gift card).
     db
       .select({
         day: day(orders.paidAt),
         method: orders.paymentMethod,
-        amount: sql<number>`sum(${orders.total})::int`,
+        amount: sql<number>`sum(${orders.total} - ${orders.giftCardAmount})::int`,
         last: sql<Date>`max(${orders.paidAt})`,
       })
       .from(orders)

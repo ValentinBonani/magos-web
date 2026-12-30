@@ -141,7 +141,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ped
                   <TableCell>{o.customerName}</TableCell>
                   <TableCell className="max-w-64 min-w-40 whitespace-normal">{productsLabel(o.id)}</TableCell>
                   <TableCell className="text-muted-foreground">
-                    {o.channel === "mostrador" ? `Mostrador · ${counterMethods(o.id, o.paymentMethod)}` : PAYMENT_LABELS[o.paymentMethod]}
+                    {o.channel === "mostrador" ? `Mostrador · ${counterMethods(o.id, o.paymentMethod)}` : `${PAYMENT_LABELS[o.paymentMethod]}${o.giftCardAmount > 0 && o.paymentMethod !== "giftcard" ? " + Gift card" : ""}`}
                   </TableCell>
                   <TableCell className="text-muted-foreground">{o.invoiceNumber ?? "—"}</TableCell>
                   <TableCell className="text-right">{formatPrice(o.total)}</TableCell>

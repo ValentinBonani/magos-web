@@ -1,8 +1,8 @@
 import { randomBytes, randomInt } from "node:crypto";
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { giftCardMovements, giftCards, orders, tableSessions, type GiftCard } from "@/db/schema";
+import { giftCardAttempts, giftCardMovements, giftCards, orders, tableSessions, type GiftCard } from "@/db/schema";
 import { formatPrice } from "@/lib/format";
 import { normalizeGiftCardCode } from "@/lib/gift-card-code";
 
@@ -89,6 +89,18 @@ export async function spendGiftCard(tx: Tx, code: string, amount: number, use: G
   }
   await tx.insert(giftCardMovements).values({ giftCardId: card.id, kind: "uso", amount: -amount, ...use });
   return { card, balance: balance - amount };
+}
+
+// Pago de Mercado Pago que llegó después de cancelarse el pedido: el saldo había vuelto a la
+// gift card y se toma de nuevo. GiftCardError si mientras tanto se gastó.
+export async function spendOrderGiftCardAgain(tx: Tx, orderId: string, amount: number) {
+  const [used] = await tx
+    .select({ code: giftCards.code })
+    .from(giftCardMovements)
+    .innerJoin(giftCards, eq(giftCards.id, giftCardMovements.giftCardId))
+    .where(and(eq(giftCardMovements.orderId, orderId), eq(giftCardMovements.kind, "uso")))
+    .limit(1);
+  await spendGiftCard(tx, used?.code ?? "", amount, { orderId });
 }
 
 // Devuelve una parte puntual: se borró un pago de una mesa abierta.
@@ -250,6 +262,39 @@ export async function giftCardsToDeliver(now = new Date()) {
     .limit(50);
   if (rows.length === 0) return [];
   return db.select({ card: giftCards, balance }).from(giftCards).where(inArray(giftCards.id, rows.map((r) => r.id)));
+}
+
+// En la web: el saldo de una gift card para pagar, con límite de códigos equivocados por
+// conexión.
+const MAX_FAILED_ATTEMPTS = 10;
+const ATTEMPTS_WINDOW_MS = 60 * 60 * 1000;
+
+export async function usableGiftCard(code: string, ip: string | null) {
+  if (ip) {
+    const [{ failed }] = await db
+      .select({ failed: sql<number>`count(*)::int` })
+      .from(giftCardAttempts)
+      .where(and(eq(giftCardAttempts.ip, ip), gt(giftCardAttempts.createdAt, new Date(Date.now() - ATTEMPTS_WINDOW_MS))));
+    if (failed >= MAX_FAILED_ATTEMPTS) {
+      throw new GiftCardError("Probaste muchos códigos que no existen. Esperá una hora o escribinos por WhatsApp.");
+    }
+  }
+  const found = await findGiftCardByCode(code);
+  if (!found) {
+    if (ip) await db.insert(giftCardAttempts).values({ ip });
+    throw new GiftCardError("No encontramos una gift card con ese código. Revisá que esté bien escrito.");
+  }
+  if (found.card.voidedAt) throw new GiftCardError("Esa gift card está anulada.");
+  if (found.balance <= 0) {
+    throw new GiftCardError(
+      "La gift card no tiene saldo. Si la usaste en un pedido que quedó sin pagar, el saldo vuelve cuando se cancela o vence.",
+    );
+  }
+  return found;
+}
+
+export async function deleteOldGiftCardAttempts() {
+  await db.delete(giftCardAttempts).where(lt(giftCardAttempts.createdAt, new Date(Date.now() - DAY_MS)));
 }
 
 // Gift cards de una venta: las que se compraron y las que se usaron para pagarla.

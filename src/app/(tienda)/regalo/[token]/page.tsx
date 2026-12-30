@@ -52,7 +52,7 @@ export default async function GiftPage({ params }: PageProps<"/regalo/[token]">)
       </section>
       <section className="space-y-2 text-sm">
         <h2 className="text-base font-semibold">Cómo se usa</h2>
-        <p>Mostrá el código en el local y usala en juegos, mesas o lo que quieras.</p>
+        <p>En la web, poné el código al finalizar la compra. En el local, mostralo para juegos, mesas o lo que quieras.</p>
         <p>No vence, y si no la gastás entera te queda el saldo. Podés verlo siempre en este link.</p>
         <p className="text-muted-foreground">Quien tenga el código puede usarla: compartilo solo con quien la recibe.</p>
         <p className="text-muted-foreground">

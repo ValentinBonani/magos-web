@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, lt, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lt, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   cashMovements,
@@ -49,7 +49,13 @@ export async function cashEvents(from: Date, to: Date): Promise<CashEvent[]> {
         ),
       ),
     db
-      .select({ id: orders.id, number: orders.number, at: orders.paidAt, method: orders.paymentMethod, amount: orders.total })
+      .select({
+        id: orders.id,
+        number: orders.number,
+        at: orders.paidAt,
+        method: orders.paymentMethod,
+        amount: sql<number>`${orders.total} - ${orders.giftCardAmount}`,
+      })
       .from(orders)
       .where(
         and(

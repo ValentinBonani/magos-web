@@ -19,7 +19,7 @@ function cardBox(card: GiftCard, balance: number) {
 }
 
 const howToUse = () =>
-  p("Mostrá este código en el local para usarla en juegos, mesas o lo que quieras. No vence, y si no la gastás entera te queda el saldo.") +
+  p("Usá el código al finalizar tu compra en la web, o mostralo en el local para juegos, mesas o lo que quieras. No vence, y si no la gastás entera te queda el saldo.") +
   p("Guardá el código: quien lo tenga puede usarla.");
 
 // La gift card para quien la recibe. Devuelve false si no se pudo mandar.

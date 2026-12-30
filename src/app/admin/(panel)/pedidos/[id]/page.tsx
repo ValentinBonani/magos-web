@@ -38,7 +38,7 @@ export default async function OrderDetailPage({ params }: PageProps<"/admin/pedi
     db.select().from(orderPayments).where(eq(orderPayments.orderId, order.id)).orderBy(asc(orderPayments.method)),
     giftCardsOfOrder(order.id),
   ]);
-  // Venta del mostrador pagada con varios medios: cada parte con su descuento.
+  // Pagada con varios medios (mostrador, o web con gift card): cada parte con su descuento.
   const splitPayments = payments.length > 1 ? payments : null;
   const paymentLabels = isCounterSale ? COUNTER_PAYMENT_LABELS : PAYMENT_LABELS;
 
