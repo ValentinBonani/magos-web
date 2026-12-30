@@ -83,7 +83,7 @@ export function CounterForm({
       ? []
       : sellables.filter((p) => words.every((w) => normalize(p.name).includes(w))).slice(0, MAX_RESULTS);
 
-  function add(item: Sellable) {
+  function add(item: Sellable, { focus = true } = {}) {
     if (inTicket(item.key) >= item.stock) return;
     setResult({});
     setFinalInput(null);
@@ -93,7 +93,7 @@ export function CounterForm({
         : [...current, { key: item.key, quantity: 1 }],
     );
     setQuery("");
-    searchRef.current?.focus();
+    if (focus) searchRef.current?.focus();
   }
 
   function setQuantity(key: string, quantity: number) {
@@ -250,6 +250,40 @@ export function CounterForm({
           )}
         </div>
 
+        {/* Consumibles a un toque, sin abrir una mesa. No enfoca el buscador: en el celular
+            abriría el teclado. */}
+        {consumables.length > 0 && (
+          <details className="rounded-lg border">
+            <summary className="cursor-pointer px-3 py-2 text-sm font-medium select-none">
+              Consumibles
+              {consumableLines.length > 0 && (
+                <span className="ml-2 font-normal text-muted-foreground">
+                  {consumableLines.reduce((sum, l) => sum + l.quantity, 0)} en la venta
+                </span>
+              )}
+            </summary>
+            <div className="flex flex-wrap gap-2 px-3 pt-1 pb-3">
+              {sellables
+                .filter((s) => s.kind === "consumible")
+                .map((s) => {
+                  const quantity = inTicket(s.key);
+                  return (
+                    <Button
+                      key={s.key}
+                      type="button"
+                      variant={quantity > 0 ? "secondary" : "outline"}
+                      onClick={() => add(s, { focus: false })}
+                    >
+                      {s.name}
+                      <span className="font-normal text-muted-foreground">{formatPrice(s.price)}</span>
+                      {quantity > 0 && <span className="font-semibold">×{quantity}</span>}
+                    </Button>
+                  );
+                })}
+            </div>
+          </details>
+        )}
+
         {addingCard ? (
           <GiftCardForm limits={giftCardLimits} onAdd={addCard} onClose={() => setAddingCard(false)} />
         ) : (
@@ -260,7 +294,7 @@ export function CounterForm({
 
         {!hasItems ? (
           <p className="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">
-            Buscá los productos y tocá Enter (o hacé clic) para agregarlos.
+            Buscá los productos y tocá Enter, o tocá un consumible, para agregarlos.
           </p>
         ) : (
           <ul className="divide-y rounded-lg border">

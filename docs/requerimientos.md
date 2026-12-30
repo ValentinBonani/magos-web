@@ -411,7 +411,8 @@ total a cobrar.
   aparecen en la tienda online. Cada variante es un producto aparte (café chico, café
   grande). Llevan **precio de venta y precio de costo** (para la ganancia en
   estadísticas). **Sin stock** por ahora.
-- **Consumibles sin mesa:** también se pueden vender desde el mostrador.
+- **Consumibles sin mesa:** también se pueden vender desde el mostrador, desde un
+  desplegable con un botón por consumible (2026-12-30) o desde el buscador.
 - **Productos de la tienda no van a la mesa:** si se llevan un juego, se vende aparte
   desde el Mostrador.
 - **Cobro:** se cobra todo junto al liberar la mesa, pero se puede pagar con **varios
