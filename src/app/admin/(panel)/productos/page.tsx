@@ -26,6 +26,8 @@ import { formatPrice } from "@/lib/format";
 import { countLowStock, LOW_STOCK_THRESHOLD, lowStockCondition } from "@/lib/low-stock";
 import { productImageUrl } from "@/lib/storage";
 import { AutoSubmitSelect } from "./auto-submit-select";
+import { StockCell } from "./stock-cell";
+import { StockSaveBar } from "./stock-save-bar";
 
 const ORDERS = {
   nombre: "Nombre (A → Z)",
@@ -230,7 +232,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
                 <TableHead>Nombre</TableHead>
                 <TableHead>Categoría</TableHead>
                 <TableHead className="text-right">Precio</TableHead>
-                <TableHead className="text-right">{sortHeader("stock", "Stock")}</TableHead>
+                <TableHead className="text-center">{sortHeader("stock", "Stock")}</TableHead>
                 <TableHead>{sortHeader("estado", "Estado")}</TableHead>
               </TableRow>
             </TableHeader>
@@ -250,7 +252,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className="font-medium">
+                  <TableCell className="w-[41%] min-w-48 font-medium whitespace-normal">
                     {/* El ::after estira el link a toda la fila: se puede clickear en cualquier lado. */}
                     <Link href={`/admin/productos/${p.id}`} className="after:absolute after:inset-0">
                       {p.name}
@@ -260,14 +262,9 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
                     {SECTION_LABELS[p.section]} · {p.category}
                   </TableCell>
                   <TableCell className="text-right">{formatPrice(p.price)}</TableCell>
-                  <TableCell className="text-right">
-                    {p.stock === 0 ? (
-                      <span className="text-destructive">Agotado</span>
-                    ) : p.stock <= LOW_STOCK_THRESHOLD ? (
-                      <span className="font-medium text-amber-600 dark:text-amber-400">{p.stock}</span>
-                    ) : (
-                      p.stock
-                    )}
+                  {/* Por encima del link de la fila, para que tocar acá no abra el producto. */}
+                  <TableCell className="relative z-10 cursor-default text-center">
+                    <StockCell id={p.id} name={p.name} stock={p.stock} lowStockThreshold={LOW_STOCK_THRESHOLD} />
                   </TableCell>
                   <TableCell>
                     {p.active ? (
@@ -282,6 +279,8 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
           </Table>
         </div>
       )}
+
+      <StockSaveBar />
     </div>
   );
 }

@@ -324,3 +324,48 @@ export async function deleteProduct(id: string) {
   revalidatePath("/", "layout");
   redirect("/admin/productos?borrado=1");
 }
+
+// ---------- Stock desde la lista ----------
+
+const stockChangesSchema = z
+  .array(z.object({ id: z.uuid(), from: z.number().int(), to: z.number().int().min(0).max(100000) }))
+  .min(1)
+  .max(1000)
+  .refine((list) => new Set(list.map((c) => c.id)).size === list.length);
+
+export type SaveStockResult =
+  | { ok: true }
+  | { error: string }
+  // Productos cuyo stock ya no es `from` (null: borrado). No se guardó ningún cambio.
+  | { conflicts: { id: string; stock: number | null }[] };
+
+// Guarda todos los cambios o ninguno. Si el stock de alguno cambió desde que se editó
+// (una venta, por ejemplo) no lo pisa: devuelve el actual para volver a confirmar.
+export async function saveStock(changes: { id: string; from: number; to: number }[]): Promise<SaveStockResult> {
+  await requireAdmin();
+  const parsed = stockChangesSchema.safeParse(changes);
+  if (!parsed.success) return { error: "Hay un cambio de stock inválido. Descartalo y probá de nuevo." };
+
+  const conflicts = await db.transaction(async (tx) => {
+    const rows = await tx
+      .select({ id: products.id, stock: products.stock })
+      .from(products)
+      .where(inArray(products.id, parsed.data.map((c) => c.id)))
+      .orderBy(products.id)
+      .for("update");
+    const current = new Map(rows.map((r) => [r.id, r.stock]));
+    const changed = parsed.data
+      .filter((c) => current.get(c.id) !== c.from)
+      .map((c) => ({ id: c.id, stock: current.get(c.id) ?? null }));
+    if (changed.length > 0) return changed;
+
+    for (const c of parsed.data) {
+      await tx.update(products).set({ stock: c.to }).where(eq(products.id, c.id));
+    }
+    return [];
+  });
+  if (conflicts.length > 0) return { conflicts };
+
+  revalidatePath("/", "layout");
+  return { ok: true };
+}

@@ -236,6 +236,11 @@ el cliente paga). Medidas:
   están en la planilla **no se tocan** (para borrar u ocultar se usa el panel).
 - **Alerta de stock bajo (1 unidad o menos):** aviso en el panel (lista/filtro) + **email
   diario** a la mañana con lo que quedó con stock bajo o agotado.
+- **Stock desde la lista de productos (2026-12-29):** en Productos, el stock se sube o
+  baja con − / + o escribiendo el número. No se guarda hasta tocar "Revisar y guardar",
+  que muestra cada cambio (antes → después) para aceptarlo o descartarlo (uno o todos).
+  Los cambios sin guardar se conservan al buscar, filtrar u ordenar. Si el stock cambió
+  mientras tanto (una venta), no se pisa: se recalcula y se pide confirmar de nuevo.
 - **Ingresos destacados (2026-12-16):** la sección "Últimos ingresos" de la home pasa a
   ser "Ingresos destacados", con hasta 8 productos elegidos y ordenados desde el panel
   (Web → Destacados). Los ocultos no se muestran; los lugares libres se completan con

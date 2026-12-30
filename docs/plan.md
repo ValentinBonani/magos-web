@@ -382,6 +382,15 @@ Pasos:
 - Opcional más adelante: "Los más vistos" en el inicio; Microsoft Clarity (grabaciones) si
   el embudo muestra abandono y no se entiende por qué.
 
+### Stock desde la lista de productos · 🟡 (2026-12-29; requerimientos: "Panel")
+- ✅ `/admin/productos`: − / + y campo en la columna Stock (`stock-cell.tsx`), barra y
+  ventana de revisión (`stock-save-bar.tsx`), cambios pendientes en sessionStorage
+  (`stock-changes.ts`). `saveStock` (`actions.ts`) guarda todo o nada y devuelve los
+  productos cuyo stock cambió desde que se editó. Sin cambios en la base.
+- Columna del nombre un 20% más angosta (los nombres largos van en dos renglones).
+- Prueba automática de la interfaz (con datos de prueba) OK.
+- ✅ Prueba del dueño en local (2026-12-29): OK. Subido a GitHub (deploy a producción).
+
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).
 - Eventos (próximos arriba, pasados abajo).
