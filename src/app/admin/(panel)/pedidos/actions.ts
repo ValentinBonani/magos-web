@@ -7,7 +7,7 @@ import { db } from "@/db";
 import { orders } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
 import { GiftCardError } from "@/lib/gift-cards";
-import { cancelOrder, confirmCashOrder, markDelivered, markPaid, markReady, voidCounterSale } from "@/lib/orders";
+import { cancelOrder, confirmCashOrder, markDelivered, markPaid, markReady, voidSale } from "@/lib/orders";
 import { blockContacts } from "../configuracion/actions";
 
 export type OrderActionState = { error?: string; ok?: string };
@@ -53,8 +53,8 @@ export async function orderAction(
     case "void": {
       const reason = String(formData.get("reason") ?? "").trim().slice(0, 300);
       try {
-        result = (await voidCounterSale(id, reason || "Venta anulada."))
-          ? { ok: "Venta anulada. Se devolvió el stock." }
+        result = (await voidSale(id, reason || "Venta anulada."))
+          ? { ok: "Venta anulada." }
           : { error: "Esta venta ya no se puede anular." };
       } catch (error) {
         if (!(error instanceof GiftCardError)) throw error;

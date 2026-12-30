@@ -2,10 +2,11 @@ import { timingSafeEqual } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 import { archiveOldAnalytics } from "@/lib/analytics-stats";
+import { deliverScheduledGiftCards } from "@/lib/gift-card-emails";
 import { processLowStockReport } from "@/lib/low-stock";
 import { processScheduledOrderTasks } from "@/lib/orders";
 
-// Vencimientos y recordatorios de pedidos, el aviso diario de stock bajo y el archivo del
+// Vencimientos y recordatorios de pedidos, el envío programado de gift cards, el aviso diario de stock bajo y el archivo del
 // detalle viejo de visitas. La llama pg_cron (Supabase) cada 5 minutos
 // con el header "Authorization: Bearer <CRON_SECRET>" (ver scripts/setup-cron.mjs).
 
@@ -25,6 +26,12 @@ export async function POST(request: NextRequest) {
   const result = await processScheduledOrderTasks();
   // Los vencimientos devuelven stock: regenerar las páginas estáticas (inicio, etc.).
   if (result.expiredTransfers + result.expiredMp > 0) revalidatePath("/", "layout");
+  let giftCardsSent = 0;
+  try {
+    giftCardsSent = await deliverScheduledGiftCards();
+  } catch (error) {
+    console.error("[gift cards] No se pudieron mandar las programadas:", error);
+  }
   const lowStockReportSent = await processLowStockReport();
   // Al final y sin cortar lo demás si falla: se reintenta en la próxima corrida.
   let archivedVisitRows = 0;
@@ -33,5 +40,5 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("[visitas] No se pudo archivar el detalle viejo:", error);
   }
-  return NextResponse.json({ ...result, lowStockReportSent, archivedVisitRows });
+  return NextResponse.json({ ...result, giftCardsSent, lowStockReportSent, archivedVisitRows });
 }

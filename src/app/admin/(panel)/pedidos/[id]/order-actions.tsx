@@ -10,12 +10,14 @@ type Props = {
   channel: Channel;
   status: OrderStatus;
   paymentMethod: PaymentMethod;
+  // Compra web de una gift card: ya pagada, se puede anular si no se usó.
+  digital: boolean;
   cancellable: boolean;
   blocked: boolean;
 };
 
 // Botones según el estado del pedido. Cada uno manda "action" a la misma Server Action.
-export function OrderActions({ id, channel, status, paymentMethod, cancellable, blocked }: Props) {
+export function OrderActions({ id, channel, status, paymentMethod, digital, cancellable, blocked }: Props) {
   const [state, formAction, pending] = useActionState<OrderActionState, FormData>(
     orderAction.bind(null, id),
     {},
@@ -52,7 +54,7 @@ export function OrderActions({ id, channel, status, paymentMethod, cancellable, 
   }
 
   const isCounterSale = channel === "mostrador";
-  const canVoid = isCounterSale && status === "entregado";
+  const canVoid = (isCounterSale || digital) && status === "entregado";
 
   return (
     <div className="space-y-3">
@@ -71,15 +73,18 @@ export function OrderActions({ id, channel, status, paymentMethod, cancellable, 
           <form action={formAction} className="space-y-2 rounded-lg border border-destructive/40 p-3">
             <input type="hidden" name="action" value={canVoid ? "void" : "cancel"} />
             <label className="block space-y-1 text-sm">
-              <span>{canVoid ? "Motivo (queda en el historial)" : "Motivo (le llega al cliente por email)"}</span>
+              <span>{isCounterSale ? "Motivo (queda en el historial)" : "Motivo (le llega al cliente por email)"}</span>
               <textarea
                 name="reason"
                 rows={2}
                 maxLength={300}
                 className="w-full rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring"
-                placeholder={canVoid ? "Ej.: Se cargó mal / devolución." : "Ej.: No recibimos la transferencia."}
+                placeholder={isCounterSale ? "Ej.: Se cargó mal / devolución." : "Ej.: No recibimos la transferencia."}
               />
             </label>
+            {digital && canVoid && (
+              <p className="text-xs text-muted-foreground">El código deja de servir. La plata se devuelve aparte, a mano.</p>
+            )}
             <div className="flex gap-2">
               <Button type="submit" variant="destructive" size="sm" disabled={pending}>
                 {canVoid ? "Anular venta" : "Cancelar pedido"}
@@ -91,7 +96,7 @@ export function OrderActions({ id, channel, status, paymentMethod, cancellable, 
           </form>
         ) : (
           <Button variant="ghost" className="w-full text-destructive" onClick={() => setCancelling(true)}>
-            {canVoid ? "Anular venta (devuelve el stock)…" : "Cancelar pedido…"}
+            {canVoid ? (digital ? "Anular gift card…" : "Anular venta (devuelve el stock)…") : "Cancelar pedido…"}
           </Button>
         ))}
 

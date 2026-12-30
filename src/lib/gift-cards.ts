@@ -1,5 +1,5 @@
 import { randomBytes, randomInt } from "node:crypto";
-import { and, asc, desc, eq, gt, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { giftCardMovements, giftCards, orders, tableSessions, type GiftCard } from "@/db/schema";
@@ -148,7 +148,18 @@ export async function voidOrderGiftCards(tx: Tx, orderId: string, reason: string
   for (const { id } of cards) await voidGiftCard(tx, id, reason);
 }
 
-// ---------- Lectura (panel) ----------
+// Se acreditó el pago de la compra: activa sus gift cards. Si el pedido había vencido y el
+// pago llegó tarde, estaban anuladas sin haberse activado nunca: vuelven a valer.
+export async function activateOrderGiftCards(tx: Tx, orderId: string) {
+  await tx
+    .update(giftCards)
+    .set({ voidedAt: null, voidReason: null })
+    .where(and(eq(giftCards.orderId, orderId), isNull(giftCards.activatedAt)));
+  const cards = await tx.select({ id: giftCards.id }).from(giftCards).where(eq(giftCards.orderId, orderId)).orderBy(asc(giftCards.id));
+  for (const { id } of cards) await activateGiftCard(tx, id);
+}
+
+// ---------- Lectura ----------
 
 export type GiftCardStatus = "pendiente" | "activa" | "agotada" | "anulada";
 
@@ -202,12 +213,43 @@ export async function outstandingBalance() {
   return row.total;
 }
 
+// Para el link del regalo.
+export async function findGiftCardByToken(token: string) {
+  const [row] = await db.select({ card: giftCards, balance }).from(giftCards).where(eq(giftCards.token, token)).limit(1);
+  return row ?? null;
+}
+
 // Para cobrar: la gift card y su saldo, por código.
 export async function findGiftCardByCode(code: string) {
   const normalized = normalizeGiftCardCode(code);
   if (!normalized) return null;
   const [row] = await db.select({ card: giftCards, balance }).from(giftCards).where(eq(giftCards.code, normalized)).limit(1);
   return row ?? null;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Las que hay que mandarle al agasajado: llegó su fecha (o se activaron sin fecha y el envío
+// falló). Se reintenta durante un día.
+export async function giftCardsToDeliver(now = new Date()) {
+  const due = sql`greatest(${giftCards.activatedAt}, ${giftCards.sendAt})`;
+  const rows = await db
+    .select({ id: giftCards.id })
+    .from(giftCards)
+    .where(
+      and(
+        isNotNull(giftCards.activatedAt),
+        isNull(giftCards.voidedAt),
+        isNull(giftCards.sentAt),
+        sql`${giftCards.recipientEmail} <> ''`,
+        sql`${due} <= ${now.toISOString()}::timestamptz`,
+        sql`${due} > ${new Date(now.getTime() - DAY_MS).toISOString()}::timestamptz`,
+      ),
+    )
+    .orderBy(asc(giftCards.createdAt))
+    .limit(50);
+  if (rows.length === 0) return [];
+  return db.select({ card: giftCards, balance }).from(giftCards).where(inArray(giftCards.id, rows.map((r) => r.id)));
 }
 
 // Gift cards de una venta: las que se compraron y las que se usaron para pagarla.

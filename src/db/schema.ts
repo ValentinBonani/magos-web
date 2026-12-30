@@ -167,7 +167,8 @@ export type Channel = (typeof CHANNELS)[number];
 export const channelEnum = pgEnum("channel", CHANNELS);
 
 // Por ahora solo retiro en el local; "envio" llega cuando se elija la empresa de correo.
-export const DELIVERY_METHODS = ["retiro"] as const;
+// "digital": compra de una gift card en la web (llega por email, no se retira nada).
+export const DELIVERY_METHODS = ["retiro", "digital"] as const;
 export const deliveryMethodEnum = pgEnum("delivery_method", DELIVERY_METHODS);
 
 export const ORDER_STATUSES = [

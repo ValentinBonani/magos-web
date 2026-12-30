@@ -14,7 +14,16 @@ import {
 } from "@/db/schema";
 import { emailKey, isBlocked, phoneKey } from "@/lib/contacts";
 import { formatPrice } from "@/lib/format";
-import { activateGiftCard, createGiftCard, returnGiftCardUses, spendGiftCard, voidOrderGiftCards } from "@/lib/gift-cards";
+import { sendGiftCardPurchaseEmails } from "@/lib/gift-card-emails";
+import {
+  activateGiftCard,
+  activateOrderGiftCards,
+  createGiftCard,
+  GiftCardError,
+  returnGiftCardUses,
+  spendGiftCard,
+  voidOrderGiftCards,
+} from "@/lib/gift-cards";
 import { createPreference, getPayment, refundPayment } from "@/lib/mercadopago";
 import {
   sendAdminRefundFailedEmail,
@@ -225,25 +234,92 @@ export async function createOrder(input: {
     return created;
   });
 
-  if (input.paymentMethod === "mercadopago") {
-    // Los emails salen cuando se acredita el pago (processMercadoPagoPayment).
-    try {
-      const preference = await createPreference(order, items);
-      const [withLink] = await db
-        .update(orders)
-        .set({ mpInitPoint: preference.init_point })
-        .where(eq(orders.id, order.id))
-        .returning();
-      return withLink;
-    } catch (error) {
-      console.error(`[mp] No se pudo crear la preferencia del pedido #${order.number}:`, error);
-      await cancelOrder(order.id, "No se pudo iniciar el pago con Mercado Pago.", ["pendiente_mp"], { notify: false });
-      throw new OrderError("No pudimos conectar con Mercado Pago. Probá de nuevo o elegí otro medio de pago.");
-    }
-  }
+  // Los emails de Mercado Pago salen cuando se acredita (processMercadoPagoPayment).
+  if (input.paymentMethod === "mercadopago") return startMercadoPago(order, items);
 
   await Promise.all([sendOrderCreatedEmail(order, items), sendAdminNewOrderEmail(order, items)]);
   return order;
+}
+
+// Crea el link de pago del pedido. Si Mercado Pago falla, el pedido se cancela.
+async function startMercadoPago(order: Order, items: { name: string; unitPrice: number; quantity: number }[]) {
+  try {
+    const preference = await createPreference(order, items);
+    const [withLink] = await db
+      .update(orders)
+      .set({ mpInitPoint: preference.init_point })
+      .where(eq(orders.id, order.id))
+      .returning();
+    return withLink;
+  } catch (error) {
+    console.error(`[mp] No se pudo crear la preferencia del pedido #${order.number}:`, error);
+    await cancelOrder(order.id, "No se pudo iniciar el pago con Mercado Pago.", ["pendiente_mp"], { notify: false });
+    throw new OrderError("No pudimos conectar con Mercado Pago. Probá de nuevo o elegí otro medio de pago.");
+  }
+}
+
+// Compra de una gift card en la web: un pedido "digital" con un solo renglón, sin stock ni
+// descuento. Al acreditarse el pago la gift card se activa y el pedido queda entregado.
+export async function createGiftCardOrder(input: {
+  amount: number;
+  paymentMethod: "transferencia" | "mercadopago";
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  customerIp: string | null;
+  recipientName: string;
+  recipientEmail: string;
+  message: string;
+  sendAt: Date | null;
+}) {
+  const { giftCardMin, giftCardMax } = await getSettings();
+  if (input.amount < giftCardMin || input.amount > giftCardMax) {
+    throw new OrderError(`El monto tiene que ser de entre ${formatPrice(giftCardMin)} y ${formatPrice(giftCardMax)}.`);
+  }
+  await checkCustomerLimits(input);
+
+  const isMp = input.paymentMethod === "mercadopago";
+  const item = { name: "Gift card", unitPrice: input.amount, quantity: 1, isConsumable: true, isGiftCard: true };
+  const order = await db.transaction(async (tx) => {
+    const [created] = await tx
+      .insert(orders)
+      .values({
+        token: randomBytes(24).toString("base64url"),
+        status: isMp ? "pendiente_mp" : "pendiente_pago",
+        paymentMethod: input.paymentMethod,
+        deliveryMethod: "digital",
+        customerName: input.customerName,
+        customerEmail: input.customerEmail,
+        customerPhone: input.customerPhone,
+        subtotal: input.amount,
+        total: input.amount,
+        expiresAt: new Date(Date.now() + (isMp ? MP_RESERVATION_MS : TRANSFER_RESERVATION_MS)),
+        customerIp: input.customerIp,
+      })
+      .returning();
+    await tx.insert(orderItems).values({ ...item, orderId: created.id });
+    await createGiftCard(tx, {
+      amount: input.amount,
+      orderId: created.id,
+      buyerName: input.customerName,
+      buyerEmail: input.customerEmail,
+      recipientName: input.recipientName,
+      recipientEmail: input.recipientEmail,
+      message: input.message,
+      sendAt: input.sendAt,
+    });
+    return created;
+  });
+
+  if (isMp) return startMercadoPago(order, [item]);
+  await Promise.all([sendOrderCreatedEmail(order, [item]), sendAdminNewOrderEmail(order, [item])]);
+  return order;
+}
+
+// Se acreditó el pago de una gift card: se activa y no queda nada por entregar.
+async function completeGiftCardOrder(tx: Tx, id: string, set: Partial<typeof orders.$inferInsert> = {}) {
+  await activateOrderGiftCards(tx, id);
+  return update(tx, id, { ...set, status: "entregado", cancelReason: null, expiresAt: null, paidAt: new Date() });
 }
 
 // ---------- Cambios de estado ----------
@@ -282,6 +358,7 @@ export async function cancelOrder(
     const current = await lockOrder(tx, id);
     if (!current || !from.includes(current.status)) return null;
     if (current.stockReserved) await releaseStock(tx, id);
+    if (current.deliveryMethod === "digital") await voidOrderGiftCards(tx, id, reason);
     return update(tx, id, { status: "cancelado", cancelReason: reason, expiresAt: null, stockReserved: false });
   });
   if (cancelled && notify) await sendOrderCancelledEmail(cancelled);
@@ -319,9 +396,10 @@ export async function markPaid(id: string) {
   const order = await db.transaction(async (tx) => {
     const current = await lockOrder(tx, id);
     if (!current || !["pendiente_pago", "comprobante_recibido"].includes(current.status)) return null;
+    if (current.deliveryMethod === "digital") return completeGiftCardOrder(tx, id);
     return update(tx, id, { status: "pagado", expiresAt: null, paidAt: new Date() });
   });
-  if (order) await sendPaymentConfirmedEmail(order);
+  if (order) await (order.deliveryMethod === "digital" ? sendGiftCardPurchaseEmails(order) : sendPaymentConfirmedEmail(order));
   return order;
 }
 
@@ -499,16 +577,20 @@ export async function createCounterSale(input: {
 
 // Anula una venta del mostrador (se cargó mal o hubo devolución): vuelve el stock y el saldo
 // de la gift card con que se pagó, y se anulan las que se vendieron (GiftCardError si alguna
-// ya se usó).
-export async function voidCounterSale(id: string, reason: string) {
-  return db.transaction(async (tx) => {
+// ya se usó). También la compra web de una gift card ya pagada: la plata se devuelve aparte
+// y al cliente le llega el motivo.
+export async function voidSale(id: string, reason: string) {
+  const voided = await db.transaction(async (tx) => {
     const current = await lockOrder(tx, id);
-    if (!current || current.channel !== "mostrador" || current.status !== "entregado") return null;
+    if (!current || current.status !== "entregado") return null;
+    if (current.channel !== "mostrador" && current.deliveryMethod !== "digital") return null;
     await voidOrderGiftCards(tx, id, reason);
     await returnGiftCardUses(tx, { orderId: id });
     await releaseStock(tx, id);
     return update(tx, id, { status: "cancelado", cancelReason: reason });
   });
+  if (voided?.channel === "web") await sendOrderCancelledEmail(voided);
+  return voided;
 }
 
 // El cliente sube el comprobante desde el link de su pedido. Devuelve la ruta del
@@ -541,13 +623,13 @@ export async function processScheduledOrderTasks() {
 
   // 1. Transferencias sin comprobante pasadas las 2 hs.
   const expiredTransfers = await db
-    .select({ id: orders.id })
+    .select({ id: orders.id, deliveryMethod: orders.deliveryMethod })
     .from(orders)
     .where(and(eq(orders.status, "pendiente_pago"), lt(orders.expiresAt, now)));
-  for (const { id } of expiredTransfers) {
+  for (const { id, deliveryMethod } of expiredTransfers) {
     await cancelOrder(
       id,
-      "Venció el plazo de 2 horas para subir el comprobante de transferencia, así que liberamos la reserva.",
+      `Venció el plazo de 2 horas para subir el comprobante de transferencia${deliveryMethod === "digital" ? "." : ", así que liberamos la reserva."}`,
       ["pendiente_pago"],
     );
   }
@@ -619,13 +701,16 @@ export async function processMercadoPagoPayment(paymentId: string) {
         console.error(`[mp] Monto distinto en pedido #${current.number}: pagó ${payment.transaction_amount}, total ${current.total}`);
         return { order: await update(tx, orderId, info), outcome: "noop" as Outcome };
       }
+      const digital = current.deliveryMethod === "digital";
       if (current.status === "pendiente_mp") {
+        if (digital) return { order: await completeGiftCardOrder(tx, orderId, info), outcome: "paid" as Outcome };
         const order = await update(tx, orderId, { ...info, status: "pagado", expiresAt: null, paidAt: new Date() });
         return { order, outcome: "paid" as Outcome };
       }
       // Pagó después de que venciera la reserva: si todavía hay stock, se reserva de
       // nuevo; si no, se devuelve el pago.
       if (current.status === "cancelado" && current.mpPaymentId !== String(payment.id)) {
+        if (digital) return { order: await completeGiftCardOrder(tx, orderId, info), outcome: "late_paid" as Outcome };
         try {
           await tx.transaction(async (inner) => {
             await reserveStock(inner, await inner.select().from(orderItems).where(eq(orderItems.orderId, orderId)));
@@ -652,6 +737,24 @@ export async function processMercadoPagoPayment(paymentId: string) {
       return { order: await update(tx, orderId, { ...info, expiresAt: null }), outcome: "waiting" as Outcome };
     }
 
+    // Mercado Pago devolvió la plata de una gift card (devolución o contracargo): se anula.
+    // Si ya se usó una parte no se puede: queda para resolver a mano.
+    if (
+      (payment.status === "refunded" || payment.status === "charged_back") &&
+      current.deliveryMethod === "digital" &&
+      current.status === "entregado" &&
+      current.mpPaymentId === String(payment.id)
+    ) {
+      const reason = "Mercado Pago devolvió el pago.";
+      try {
+        await tx.transaction((inner) => voidOrderGiftCards(inner, orderId, reason));
+        return { order: await update(tx, orderId, { ...info, status: "cancelado", cancelReason: reason }), outcome: "noop" as Outcome };
+      } catch (error) {
+        if (!(error instanceof GiftCardError)) throw error;
+        console.error(`[mp] Pago devuelto de una gift card ya usada, pedido #${current.number}`);
+      }
+    }
+
     // Rechazado / cancelado: se registra; el cliente puede reintentar hasta que venza.
     return { order: await update(tx, orderId, info), outcome: "noop" as Outcome };
   });
@@ -661,7 +764,10 @@ export async function processMercadoPagoPayment(paymentId: string) {
 
   if (outcome === "paid" || outcome === "late_paid") {
     const items = await getOrderItems(order.id);
-    await Promise.all([sendMpPaidEmail(order, items), sendAdminNewOrderEmail(order, items)]);
+    await Promise.all([
+      order.deliveryMethod === "digital" ? sendGiftCardPurchaseEmails(order) : sendMpPaidEmail(order, items),
+      sendAdminNewOrderEmail(order, items),
+    ]);
   }
   if (outcome === "refund") {
     try {

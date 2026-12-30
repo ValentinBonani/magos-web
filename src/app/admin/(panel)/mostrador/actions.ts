@@ -73,7 +73,7 @@ export async function registerSale(input: z.input<typeof schema>): Promise<SaleR
         code: card.code!,
         amount: card.amount,
         email: card.recipientEmail,
-        emailed: card.recipientEmail ? await deliverGiftCard(card) : null,
+        emailed: card.recipientEmail ? await deliverGiftCard(card, card.amount) : null,
       })),
     );
     // Cambió el stock (tienda y panel).

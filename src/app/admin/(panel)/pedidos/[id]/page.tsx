@@ -224,12 +224,14 @@ export default async function OrderDetailPage({ params }: PageProps<"/admin/pedi
             </div>
             <div>
               <dt className="text-muted-foreground">{isCounterSale ? "Canal" : "Entrega"}</dt>
-              <dd>{isCounterSale ? "Mostrador del local" : "Retiro en el local"}</dd>
+              <dd>{isCounterSale ? "Mostrador del local" : order.deliveryMethod === "digital" ? "Gift card por email" : "Retiro en el local"}</dd>
             </div>
-            <div>
-              <dt className="text-muted-foreground">Stock</dt>
-              <dd>{order.stockReserved ? "Reservado" : order.status === "entregado" ? "Vendido" : "Sin reservar"}</dd>
-            </div>
+            {order.deliveryMethod !== "digital" && (
+              <div>
+                <dt className="text-muted-foreground">Stock</dt>
+                <dd>{order.stockReserved ? "Reservado" : order.status === "entregado" ? "Vendido" : "Sin reservar"}</dd>
+              </div>
+            )}
             {order.expiresAt && (
               <div>
                 <dt className="text-muted-foreground">Vence</dt>
@@ -256,6 +258,7 @@ export default async function OrderDetailPage({ params }: PageProps<"/admin/pedi
             channel={order.channel}
             status={order.status}
             paymentMethod={order.paymentMethod}
+            digital={order.deliveryMethod === "digital"}
             cancellable={CANCELLABLE.includes(order.status)}
             blocked={blocked}
           />

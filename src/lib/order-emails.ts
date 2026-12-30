@@ -76,11 +76,15 @@ export async function sendOrderCreatedEmail(order: Order, items: Items) {
       greeting +
       bankBox(order) +
       p(
-        `Tenés tiempo hasta las <b>${formatDateTime(order.expiresAt!)}</b> para subir el comprobante. Mientras tanto te guardamos los productos; si no lo subís a tiempo, la reserva se libera.`,
+        `Tenés tiempo hasta las <b>${formatDateTime(order.expiresAt!)}</b> para subir el comprobante. ${
+          order.deliveryMethod === "digital"
+            ? "Cuando confirmemos el pago, te mandamos la gift card por email."
+            : "Mientras tanto te guardamos los productos; si no lo subís a tiempo, la reserva se libera."
+        }`,
       ) +
       button(orderLink(order), "Subir comprobante") +
       itemsTable(order, items) +
-      pickupInfo();
+      (order.deliveryMethod === "digital" ? "" : pickupInfo());
   } else {
     body =
       greeting +
@@ -107,7 +111,7 @@ export async function sendTransferReminderEmail(order: Order) {
     html: layout(
       "¿Ya hiciste la transferencia?",
       p(`Todavía no recibimos el comprobante de tu pedido <b>#${order.number}</b>.`) +
-        p(`Tenés hasta las <b>${formatDateTime(order.expiresAt!)}</b>; después la reserva se libera.`) +
+        p(`Tenés hasta las <b>${formatDateTime(order.expiresAt!)}</b>; después el pedido se cancela.`) +
         bankBox(order) +
         button(orderLink(order), "Subir comprobante"),
     ),

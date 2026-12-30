@@ -64,6 +64,15 @@ export default async function GiftCardPage({ params }: PageProps<"/admin/gift-ca
                 </>
               )}
             </p>
+            {card.recipientEmail && !card.voidedAt && (
+              <p className="text-muted-foreground">
+                {card.sentAt
+                  ? `Se le mandó el ${formatCardDate(card.sentAt)}.`
+                  : card.sendAt
+                    ? `Se le manda el ${formatCardDate(card.sendAt)}.`
+                    : "Todavía no se le mandó."}
+              </p>
+            )}
             {card.voidedAt && (
               <p className="text-destructive">
                 Anulada el {formatCardDate(card.voidedAt)}: {card.voidReason}

@@ -100,7 +100,7 @@ export function DesktopNav() {
           <Link
             key={item.href}
             href={item.href}
-            className={cn(itemClass, isActive(pathname, item.href) && activeClass)}
+            className={cn(itemClass, item.wideOnly && "hidden xl:block", isActive(pathname, item.href) && activeClass)}
           >
             {item.label}
           </Link>

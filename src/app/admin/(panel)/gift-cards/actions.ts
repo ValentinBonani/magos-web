@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { requireAdmin } from "@/lib/auth";
-import { sendGiftCardEmail } from "@/lib/gift-card-emails";
+import { markGiftCardSent, sendGiftCardEmail } from "@/lib/gift-card-emails";
 import { findGiftCardByCode, getGiftCardDetail, GiftCardError, giftCardStatus, voidGiftCard } from "@/lib/gift-cards";
 
 export type ActionResult = { error?: string; ok?: string };
@@ -50,5 +50,10 @@ export async function resendCard(id: string, email: string): Promise<ActionResul
   if (!detail) return { error: "La gift card no existe." };
   if (giftCardStatus(detail.card, detail.balance) !== "activa") return { error: "Solo se puede mandar una gift card con saldo." };
   const sent = await sendGiftCardEmail(detail.card, detail.balance, parsed.data.email);
+  // Ya la tiene: que no le llegue de nuevo en la fecha programada.
+  if (sent && parsed.data.email.toLowerCase() === detail.card.recipientEmail.toLowerCase()) {
+    await markGiftCardSent(detail.card.id);
+    revalidatePath("/admin/gift-cards", "layout");
+  }
   return sent ? { ok: `Enviada a ${parsed.data.email}.` } : { error: "No se pudo mandar el email. Probá de nuevo." };
 }

@@ -1,5 +1,7 @@
 export type NavLink = { href: string; label: string };
-export type NavItem = NavLink | { label: string; children: NavLink[] };
+// wideOnly: en escritorio aparece solo si hay ancho para todo el menú (sigue en el pie y en
+// el menú de celular).
+export type NavItem = (NavLink & { wideOnly?: boolean }) | { label: string; children: NavLink[] };
 
 // Menú principal de la cabecera. Los grupos se despliegan (hover en escritorio).
 export const NAV_MENU: NavItem[] = [
@@ -18,6 +20,7 @@ export const NAV_MENU: NavItem[] = [
     ],
   },
   { href: "/accesorios", label: "Accesorios" },
+  { href: "/gift-card", label: "Gift cards", wideOnly: true },
   { href: "/eventos", label: "Eventos y mesas" },
   { href: "/nosotros", label: "Nosotros" },
   { href: "/contacto", label: "Contacto" },

@@ -409,9 +409,21 @@ Pasos:
   - **Caja, Cuentas y Estadísticas:** lo pagado con gift card no suma en ventas, caja ni
     banco; la ganancia cuenta al usarla. En Mostrador e Historial de mesas va aparte.
   - Prueba automática (15 casos) OK. ⬜ Prueba del dueño.
-- ⬜ 3. Venta web: página `/gift-card`, pago, emails y envío programado.
+- 🟡 3. Venta web (migración `0031_gift_cards_web`, aplicada; **sin publicar hasta la 4**):
+  - `/gift-card`: monto, para quién, email y día de envío (sale 9:00), dedicatoria, datos y
+    pago (Mercado Pago o transferencia). Es un pedido con entrega "digital"
+    (`createGiftCardOrder`): al acreditarse se activa y queda entregado. Link en el menú (en
+    escritorio desde 1280 px) y en el pie.
+  - `/regalo/<token>`: la gift card con código, dedicatoria y saldo. No se registra el link en
+    Visitas ni lo indexan los buscadores.
+  - **Emails:** al comprador siempre; al agasajado al activarse o en su fecha (tarea de cada 5
+    minutos; si falla reintenta durante un día).
+  - **Anular:** una compra web paga se anula desde el pedido si no se usó (la plata se devuelve
+    a mano). Si Mercado Pago devuelve el pago, se anula sola; si ya se usó, queda igual y hay
+    que resolverlo a mano.
+  - Prueba automática (14 casos, con Mercado Pago y emails simulados) OK. ⬜ Prueba del dueño.
 - ⬜ 4. Uso en la web: código en el checkout, pago combinado y devolución del saldo. Se
-  publica junto con la 3. Actualizar el texto del email (hoy dice que se usa en el local).
+  publica junto con la 3. Actualizar el texto del email y de las páginas `/gift-card` y `/regalo` (hoy dicen que se usa en el local).
 
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).

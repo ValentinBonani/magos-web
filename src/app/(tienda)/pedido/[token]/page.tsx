@@ -1,10 +1,13 @@
 import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { db } from "@/db";
-import { orders, type Order } from "@/db/schema";
+import { orders, type GiftCard, type Order } from "@/db/schema";
 import { formatPrice } from "@/lib/format";
+import { giftCardUrl } from "@/lib/gift-card-emails";
+import { giftCardsOfOrder } from "@/lib/gift-cards";
 import { formatDateTime, PAYMENT_LABELS, PENDING_STATUSES, STATUS_LABELS } from "@/lib/order-rules";
 import { getOrderItems, processMercadoPagoPayment } from "@/lib/orders";
 import { SITE, whatsappUrl } from "@/lib/site";
@@ -51,7 +54,39 @@ function BankDetails({ order }: { order: Order }) {
   );
 }
 
-function NextStep({ order }: { order: Order }) {
+// Compra de una gift card ya paga: verla o mandarla por WhatsApp.
+function GiftCardReady({ card }: { card: GiftCard }) {
+  const url = giftCardUrl(card);
+  const text = `${card.recipientName ? `¡Hola ${card.recipientName}! ` : ""}Te regalo una gift card de ${SITE.name}: ${url}`;
+  const later = card.sendAt && !card.sentAt ? card.sendAt : null;
+  return (
+    <Box tone="success">
+      <p>
+        <b>¡Tu gift card está lista!</b> También te la mandamos por email.
+        {card.recipientEmail &&
+          (later
+            ? ` A ${card.recipientName || card.recipientEmail} se la mandamos el ${formatDateTime(later)}.`
+            : card.sentAt && ` Ya se la mandamos a ${card.recipientName || card.recipientEmail}.`)}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Link href={`/regalo/${card.token}`} className={buttonVariants()}>
+          Ver la gift card
+        </Link>
+        <a
+          href={`https://wa.me/?text=${encodeURIComponent(text)}`}
+          target="_blank"
+          rel="noopener"
+          className={buttonVariants({ variant: "outline" })}
+        >
+          Mandarla por WhatsApp
+        </a>
+      </div>
+    </Box>
+  );
+}
+
+function NextStep({ order, giftCard }: { order: Order; giftCard: GiftCard | null }) {
+  const digital = order.deliveryMethod === "digital";
   const expired = order.expiresAt !== null && order.expiresAt < new Date();
   const confirmMessage = whatsappUrl(`¡Hola! Quiero confirmar mi pedido #${order.number}.`);
 
@@ -60,7 +95,7 @@ function NextStep({ order }: { order: Order }) {
       if (expired) {
         return (
           <Box tone="warning">
-            <p>Venció el plazo para subir el comprobante y la reserva se liberó.</p>
+            <p>Venció el plazo para subir el comprobante{digital ? "." : " y la reserva se liberó."}</p>
           </Box>
         );
       }
@@ -70,8 +105,17 @@ function NextStep({ order }: { order: Order }) {
           <BankDetails order={order} />
           <h2 className="font-semibold">2. Subí el comprobante</h2>
           <p className="text-sm">
-            Te guardamos los productos hasta las <b>{formatDateTime(order.expiresAt!)}</b>. Si no
-            subís el comprobante antes, la reserva se libera.
+            {digital ? (
+              <>
+                Tenés tiempo hasta las <b>{formatDateTime(order.expiresAt!)}</b>. Cuando confirmemos el pago, te
+                mandamos la gift card por email.
+              </>
+            ) : (
+              <>
+                Te guardamos los productos hasta las <b>{formatDateTime(order.expiresAt!)}</b>. Si no subís el
+                comprobante antes, la reserva se libera.
+              </>
+            )}
           </p>
           <ReceiptUpload token={order.token} replacing={false} />
         </Box>
@@ -80,8 +124,10 @@ function NextStep({ order }: { order: Order }) {
       return (
         <Box tone="success">
           <p>
-            <b>Recibimos tu comprobante.</b> Lo revisamos y te avisamos por email cuando confirmemos
-            el pago. Tus productos quedan reservados.
+            <b>Recibimos tu comprobante.</b> Lo revisamos y{" "}
+            {digital
+              ? "te mandamos la gift card por email cuando confirmemos el pago."
+              : "te avisamos por email cuando confirmemos el pago. Tus productos quedan reservados."}
           </p>
           <details className="text-sm">
             <summary className="cursor-pointer text-muted-foreground">¿Te equivocaste de archivo?</summary>
@@ -95,7 +141,7 @@ function NextStep({ order }: { order: Order }) {
       if (expired) {
         return (
           <Box tone="warning">
-            <p>El tiempo para pagar venció y la reserva se liberó.</p>
+            <p>El tiempo para pagar venció{digital ? "." : " y la reserva se liberó."}</p>
           </Box>
         );
       }
@@ -104,7 +150,7 @@ function NextStep({ order }: { order: Order }) {
           <Box tone="warning">
             <p>
               <b>Tu pago está en revisión en Mercado Pago.</b> Te avisamos por email apenas se acredite.
-              Tus productos quedan reservados.
+              {!digital && " Tus productos quedan reservados."}
             </p>
           </Box>
         );
@@ -114,7 +160,7 @@ function NextStep({ order }: { order: Order }) {
           <p>
             <b>Todavía no recibimos el pago.</b>{" "}
             {order.mpPaymentStatus === "rejected" && "El último intento fue rechazado. "}
-            Te guardamos los productos hasta las <b>{formatDateTime(order.expiresAt!)}</b>.
+            {digital ? "Podés pagar" : "Te guardamos los productos"} hasta las <b>{formatDateTime(order.expiresAt!)}</b>.
           </p>
           {order.mpInitPoint && (
             <a href={order.mpInitPoint} className={buttonVariants()}>
@@ -168,6 +214,7 @@ function NextStep({ order }: { order: Order }) {
         </Box>
       );
     case "entregado":
+      if (giftCard) return <GiftCardReady card={giftCard} />;
       return (
         <Box tone="success">
           <p>
@@ -210,17 +257,19 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/pe
     }
   }
   const items = await getOrderItems(order.id);
+  const digital = order.deliveryMethod === "digital";
+  const giftCard = digital ? ((await giftCardsOfOrder(order.id)).sold[0] ?? null) : null;
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="space-y-1">
         <h1 className="text-3xl font-semibold">Pedido #{order.number}</h1>
         <p className="text-muted-foreground">
-          {STATUS_LABELS[order.status]} · {PAYMENT_LABELS[order.paymentMethod]}
+          {digital && order.status === "entregado" ? "Pagado" : STATUS_LABELS[order.status]} · {PAYMENT_LABELS[order.paymentMethod]}
         </p>
       </div>
 
-      <NextStep order={order} />
+      <NextStep order={order} giftCard={giftCard} />
       {PENDING_STATUSES.includes(order.status) && !(order.expiresAt && order.expiresAt < new Date()) && (
         <CancelOrder token={order.token} />
       )}
@@ -249,13 +298,15 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/pe
         </div>
       </section>
 
-      <section className="space-y-1 rounded-xl border p-4 text-sm">
-        <h2 className="font-semibold">Retiro en el local</h2>
-        <p>
-          {SITE.address}, {SITE.city}
-        </p>
-        <p className="text-muted-foreground">{SITE.hours.join(" · ")}</p>
-      </section>
+      {!digital && (
+        <section className="space-y-1 rounded-xl border p-4 text-sm">
+          <h2 className="font-semibold">Retiro en el local</h2>
+          <p>
+            {SITE.address}, {SITE.city}
+          </p>
+          <p className="text-muted-foreground">{SITE.hours.join(" · ")}</p>
+        </section>
+      )}
 
       <p className="text-sm text-muted-foreground">
         Guardá este link para volver a tu pedido. También te lo mandamos por email a{" "}

@@ -48,9 +48,11 @@ function currentVisit(): Visit {
   return visit;
 }
 
-// El link de un pedido es privado: solo se avisa que se vio "un pedido".
+// Los links de un pedido y de una gift card son privados: solo se avisa que se vio "uno".
 function safePath() {
-  return location.pathname.startsWith("/pedido/") ? "/pedido" : location.pathname;
+  if (location.pathname.startsWith("/pedido/")) return "/pedido";
+  if (location.pathname.startsWith("/regalo/")) return "/regalo";
+  return location.pathname;
 }
 
 export function track(event: TrackEvent) {

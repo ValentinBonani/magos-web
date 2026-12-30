@@ -43,10 +43,12 @@ export const PAGE_LABELS: Record<string, string> = {
   "/contacto": "Contacto",
   "/encargar": "Encargos",
   "/eventos": "Eventos y mesas (calendario)",
+  "/gift-card": "Gift cards",
   "/mi-pedido": "Mi pedido",
   "/nosotros": "Nosotros",
   "/pedido": "Seguimiento de un pedido",
   "/privacidad": "Privacidad",
+  "/regalo": "Una gift card (link del regalo)",
 };
 
 // Solo páginas que existen (así no entran rutas inventadas ni el link de un pedido).
