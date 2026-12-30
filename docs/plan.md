@@ -136,11 +136,9 @@ Orden acordado: Excel → eventos → stock bajo → estadísticas → clientes 
   del todo cómo se ven).
 - 🟡 **Stock bajo** (`src/lib/low-stock.ts`, migración `0006_stock_bajo`, aplicada):
   productos visibles con 1 unidad o menos. Panel: contador naranja en el menú
-  Productos y filtro "Stock bajo" (`/admin/productos?stock=bajo`). Email a
-  `contacto@` una vez por día desde las 9 hs (lo dispara la tarea automática de
-  pedidos), solo si hay productos nuevos con stock bajo desde el aviso anterior; lista
-  los nuevos y los que siguen así. Prueba automática (8 casos) OK.
-  ⬜ Prueba del dueño.
+  Productos y filtro "Stock bajo" (`/admin/productos?stock=bajo`). El email
+  diario a `contacto@` se sacó el 2026-12-30 (no lo usaban); las columnas
+  `low_stock_report_*` de `settings` quedaron sin uso.
 - ✅ **Estadísticas** (`/admin/estadisticas`, consultas en `src/lib/stats.ts`): total,
   cantidad y ticket promedio (web/mostrador) con comparación contra el período anterior,
   gráfico de barras apiladas (`sales-chart.tsx`, sin librerías) y top 10 por unidades y

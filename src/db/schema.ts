@@ -316,8 +316,7 @@ export const settings = pgTable(
     giftCardAmounts: integer("gift_card_amounts").array().notNull().default(sql`'{20000,50000,100000}'::integer[]`),
     giftCardMin: integer("gift_card_min").notNull().default(10000),
     giftCardMax: integer("gift_card_max").notNull().default(300000),
-    // Email diario de stock bajo: último día enviado (AAAA-MM-DD, hora de Argentina) y
-    // productos que figuraban, para avisar solo cuando hay alguno nuevo.
+    // Sin uso: eran del email diario de stock bajo, que se sacó el 2026-12-30.
     lowStockReportDay: text("low_stock_report_day"),
     lowStockReportIds: uuid("low_stock_report_ids").array().notNull().default(sql`'{}'::uuid[]`),
   },

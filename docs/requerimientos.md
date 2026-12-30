@@ -234,8 +234,8 @@ el cliente paga). Medidas:
 - **Importar/exportar catálogo (definido 2026-10-21):** exportar a Excel, importar para
   dar de alta productos nuevos **y actualizar los existentes**. Los productos que no
   están en la planilla **no se tocan** (para borrar u ocultar se usa el panel).
-- **Alerta de stock bajo (1 unidad o menos):** aviso en el panel (lista/filtro) + **email
-  diario** a la mañana con lo que quedó con stock bajo o agotado.
+- **Alerta de stock bajo (1 unidad o menos):** aviso en el panel (lista/filtro). El email
+  diario se sacó el 2026-12-30: no lo usaban.
 - **Stock desde la lista de productos (2026-12-29):** en Productos, el stock se sube o
   baja con − / + o escribiendo el número. No se guarda hasta tocar "Revisar y guardar",
   que muestra cada cambio (antes → después) para aceptarlo o descartarlo (uno o todos).
