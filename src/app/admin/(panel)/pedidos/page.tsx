@@ -138,12 +138,15 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ped
                     </Link>
                   </TableCell>
                   <TableCell className="text-muted-foreground">{formatDateTime(o.createdAt)}</TableCell>
-                  <TableCell>{o.customerName}</TableCell>
+                  {/* En el mostrador a veces es una nota larga: hasta dos renglones (entero en el detalle). */}
+                  <TableCell className="max-w-44 min-w-28 whitespace-normal">
+                    <span className="line-clamp-2 break-words">{o.customerName}</span>
+                  </TableCell>
                   <TableCell className="max-w-64 min-w-40 whitespace-normal">{productsLabel(o.id)}</TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell className="max-w-44 min-w-28 whitespace-normal text-muted-foreground">
                     {o.channel === "mostrador" ? `Mostrador · ${counterMethods(o.id, o.paymentMethod)}` : `${PAYMENT_LABELS[o.paymentMethod]}${o.giftCardAmount > 0 && o.paymentMethod !== "giftcard" ? " + Gift card" : ""}`}
                   </TableCell>
-                  <TableCell className="text-muted-foreground">{o.invoiceNumber ?? "—"}</TableCell>
+                  <TableCell className="max-w-36 whitespace-normal break-words text-muted-foreground">{o.invoiceNumber ?? "—"}</TableCell>
                   <TableCell className="text-right">{formatPrice(o.total)}</TableCell>
                   <TableCell>
                     <StatusBadge status={o.status} channel={o.channel} />
