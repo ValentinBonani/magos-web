@@ -28,7 +28,8 @@ export type CashMovement = typeof cashMovements.$inferSelect;
 
 export type CashSource = "mostrador" | "mesas" | "web";
 
-// Un cobro hecho en el local (cualquier medio de pago).
+// Un cobro hecho en el local (cualquier medio de pago, menos gift card: esa plata entró al
+// venderla).
 export type CashEvent = { at: Date; source: CashSource; method: PaymentMethod; amount: number; label: string; href: string };
 
 export async function cashEvents(from: Date, to: Date): Promise<CashEvent[]> {
@@ -38,7 +39,15 @@ export async function cashEvents(from: Date, to: Date): Promise<CashEvent[]> {
       .select({ id: orders.id, number: orders.number, at: orders.paidAt, method: orderPayments.method, amount: orderPayments.amount })
       .from(orderPayments)
       .innerJoin(orders, eq(orders.id, orderPayments.orderId))
-      .where(and(eq(orders.channel, "mostrador"), eq(orders.status, "entregado"), gte(orders.paidAt, from), lt(orders.paidAt, to))),
+      .where(
+        and(
+          eq(orders.channel, "mostrador"),
+          eq(orders.status, "entregado"),
+          ne(orderPayments.method, "giftcard"),
+          gte(orders.paidAt, from),
+          lt(orders.paidAt, to),
+        ),
+      ),
     db
       .select({ id: orders.id, number: orders.number, at: orders.paidAt, method: orders.paymentMethod, amount: orders.total })
       .from(orders)
@@ -63,7 +72,14 @@ export async function cashEvents(from: Date, to: Date): Promise<CashEvent[]> {
       })
       .from(sessionPayments)
       .innerJoin(tableSessions, eq(tableSessions.id, sessionPayments.sessionId))
-      .where(and(ne(tableSessions.status, "anulada"), gte(sessionPayments.createdAt, from), lt(sessionPayments.createdAt, to))),
+      .where(
+        and(
+          ne(tableSessions.status, "anulada"),
+          ne(sessionPayments.method, "giftcard"),
+          gte(sessionPayments.createdAt, from),
+          lt(sessionPayments.createdAt, to),
+        ),
+      ),
   ]);
 
   return [

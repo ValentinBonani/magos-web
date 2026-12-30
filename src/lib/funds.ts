@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, ne, notInArray, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   cashMovements,
@@ -11,6 +11,7 @@ import {
   tableSessions,
   type ExpenseCategory,
   type FundMovementKind,
+  type PaymentMethod,
 } from "@/db/schema";
 import { formatPrice } from "@/lib/format";
 
@@ -66,6 +67,9 @@ export type LedgerEntry = {
   after: number;
 };
 
+// Medios que no caen en el banco: el efectivo y las gift cards (esa plata entró al venderlas).
+const NOT_BANK: PaymentMethod[] = ["efectivo", "giftcard"];
+
 // Lo cobrado por medios que no son efectivo (caen en el banco), desde `from`, por día.
 async function bankCollectionsByDay(from: Date) {
   const day = (col: typeof orders.paidAt | typeof sessionPayments.createdAt) =>
@@ -83,7 +87,7 @@ async function bankCollectionsByDay(from: Date) {
       .where(
         and(
           eq(orders.channel, "web"),
-          ne(orders.paymentMethod, "efectivo"),
+          notInArray(orders.paymentMethod, NOT_BANK),
           gte(orders.paidAt, from),
           inArray(orders.status, ["pagado", "listo_para_retirar", "entregado"]),
         ),
@@ -103,7 +107,7 @@ async function bankCollectionsByDay(from: Date) {
         and(
           eq(orders.channel, "mostrador"),
           eq(orders.status, "entregado"),
-          ne(orderPayments.method, "efectivo"),
+          notInArray(orderPayments.method, NOT_BANK),
           gte(orders.paidAt, from),
         ),
       )
@@ -118,7 +122,7 @@ async function bankCollectionsByDay(from: Date) {
       .from(sessionPayments)
       .innerJoin(tableSessions, eq(tableSessions.id, sessionPayments.sessionId))
       .where(
-        and(ne(sessionPayments.method, "efectivo"), ne(tableSessions.status, "anulada"), gte(sessionPayments.createdAt, from)),
+        and(notInArray(sessionPayments.method, NOT_BANK), ne(tableSessions.status, "anulada"), gte(sessionPayments.createdAt, from)),
       )
       .groupBy(sql`1`, sessionPayments.method),
   ]);

@@ -8,6 +8,9 @@ import { COUNTER_PAYMENT_METHODS, type CounterPaymentMethod } from "@/db/schema"
 import { formatPrice } from "@/lib/format";
 import { COUNTER_PAYMENT_LABELS, splitPayment } from "@/lib/order-rules";
 import { cn } from "@/lib/utils";
+import { EMPTY_GIFT_CARD, GiftCardCodeInput, type GiftCardEntry } from "../gift-cards/code-input";
+import { formatGiftCardCode } from "@/lib/gift-card-code";
+import { GiftCardForm, type GiftCardLimits, type NewCard } from "./gift-card-form";
 import { registerSale, type SaleResult } from "./actions";
 
 type Product = { id: string; name: string; price: number; cost: number | null; stock: number; active: boolean };
@@ -38,11 +41,13 @@ export function CounterForm({
   consumables,
   transferDiscount,
   cashDiscount,
+  giftCardLimits,
 }: {
   products: Product[];
   consumables: Consumable[];
   transferDiscount: number;
   cashDiscount: number;
+  giftCardLimits: GiftCardLimits;
 }) {
   const [query, setQuery] = useState("");
   const [ticket, setTicket] = useState<{ key: string; quantity: number }[]>([]);
@@ -57,6 +62,10 @@ export function CounterForm({
   // Al costo: un socio se lleva los productos al precio de adquisición, sin descuentos.
   const [atCost, setAtCost] = useState(false);
   const [customerName, setCustomerName] = useState("");
+  // Gift cards que se venden en esta venta, y la gift card con que se paga.
+  const [cards, setCards] = useState<NewCard[]>([]);
+  const [addingCard, setAddingCard] = useState(false);
+  const [payCard, setPayCard] = useState<GiftCardEntry>(EMPTY_GIFT_CARD);
   const [result, setResult] = useState<SaleResult>({});
   const [pending, startTransition] = useTransition();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -101,11 +110,14 @@ export function CounterForm({
   const consumableLines = ticket.filter((l) => byKey.get(l.key)?.kind === "consumible");
   const subtotalOf = (lines: typeof ticket) => lines.reduce((sum, l) => sum + lineTotal(l), 0);
   const productsSubtotal = subtotalOf(productLines);
-  const extras = subtotalOf(consumableLines);
+  const extras = subtotalOf(consumableLines) + cards.reduce((sum, c) => sum + c.amount, 0);
+  const hasItems = ticket.length > 0 || cards.length > 0;
   const subtotal = productsSubtotal + extras;
-  // El descuento se aplica solo a los productos (los consumibles no llevan).
-  const percentFor = (m: CounterPaymentMethod) =>
-    productLines.length === 0 || atCost ? 0 : m === "efectivo" ? cashDiscount : m === "transferencia" ? transferDiscount : 0;
+  // El descuento se aplica solo a los productos (consumibles y gift cards no llevan). Pagar
+  // con gift card tiene el de transferencia.
+  const methodDiscount = (m: CounterPaymentMethod) =>
+    atCost ? 0 : m === "efectivo" ? cashDiscount : m === "transferencia" || m === "giftcard" ? transferDiscount : 0;
+  const percentFor = (m: CounterPaymentMethod) => (productLines.length === 0 ? 0 : methodDiscount(m));
   const parseAmount = (v: string | undefined) => (v && v.replace(/\D/g, "") !== "" ? Number(v.replace(/\D/g, "")) : null);
   const parts = methods.map((m, i) => ({ method: m, amount: i < methods.length - 1 ? parseAmount(amounts[m]) : null }));
   const base = methods.length > 0 ? splitPayment(productsSubtotal, extras, parts, percentFor) : null;
@@ -116,15 +128,47 @@ export function CounterForm({
   const splitError = split && "error" in split ? split.error : null;
   const charged = split && !("error" in split) ? split.parts : [];
   const toCharge = finalTotal ?? computed;
+  const payingWithCard = methods.includes("giftcard");
+  const cardBalance = payCard.check?.balance ?? null;
+  const cardAmount = charged.find((p) => p.method === "giftcard")?.amount ?? 0;
+  const cardError = !payingWithCard
+    ? null
+    : cardBalance === null
+      ? "Poné el código de la gift card y tocá “Ver saldo”."
+      : cardAmount > cardBalance
+        ? `La gift card tiene ${formatPrice(cardBalance)}: ${methods.length > 1 ? "poné ese monto o menos" : "elegí también otro medio para el resto"}.`
+        : null;
   // Campo de precio final vacío: no se puede registrar (sería una venta en $0).
   const finalMissing = finalInput !== null && finalInput.replace(/\D/g, "") === "";
-  const ready = methods.length > 0 && ticket.length > 0 && !finalMissing && !splitError && missingCost.length === 0;
+  const ready = methods.length > 0 && hasItems && !finalMissing && !splitError && !cardError && missingCost.length === 0;
 
   function chooseMethod(m: CounterPaymentMethod) {
     setFinalInput(null);
     setResult({});
     if (!splitMode) setMethods([m]);
     else setMethods((current) => (current.includes(m) ? current.filter((x) => x !== m) : [...current, m]));
+  }
+
+  function changePayCard(entry: GiftCardEntry) {
+    setPayCard(entry);
+    const balance = entry.check?.balance;
+    if (balance == null || methods.length !== 1) return;
+    // No alcanza para todo: se usa el saldo entero y se pasa a varios medios para el resto.
+    const all = splitPayment(productsSubtotal, extras, [{ method: "giftcard", amount: null }], percentFor);
+    if (!("error" in all) && all.total > balance) {
+      setSplitMode(true);
+      setAmounts((current) => ({ ...current, giftcard: String(balance) }));
+      setFinalInput(null);
+    }
+  }
+
+  function addCard(card: NewCard) {
+    setCards((current) => [...current, card]);
+    setAddingCard(false);
+    // Se paga lo que vale: ni precio final a mano ni pagarla con otra gift card.
+    setFinalInput(null);
+    setMethods((current) => current.filter((m) => m !== "giftcard"));
+    setResult({});
   }
 
   function submit() {
@@ -137,6 +181,8 @@ export function CounterForm({
         customerName,
         finalTotal,
         atCost,
+        giftCards: cards,
+        giftCardCode: payingWithCard ? payCard.code : "",
       });
       setResult(r);
       if (r.sale) {
@@ -147,6 +193,8 @@ export function CounterForm({
         setFinalInput(null);
         setAtCost(false);
         setCustomerName("");
+        setCards([]);
+        setPayCard(EMPTY_GIFT_CARD);
         searchRef.current?.focus();
       }
     });
@@ -202,7 +250,15 @@ export function CounterForm({
           )}
         </div>
 
-        {ticket.length === 0 ? (
+        {addingCard ? (
+          <GiftCardForm limits={giftCardLimits} onAdd={addCard} onClose={() => setAddingCard(false)} />
+        ) : (
+          <Button type="button" variant="outline" size="sm" onClick={() => setAddingCard(true)}>
+            + Vender una gift card
+          </Button>
+        )}
+
+        {!hasItems ? (
           <p className="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">
             Buscá los productos y tocá Enter (o hacé clic) para agregarlos.
           </p>
@@ -250,6 +306,25 @@ export function CounterForm({
                 </li>
               );
             })}
+            {cards.map((c, i) => (
+              <li key={`g:${i}`} className="flex items-center gap-3 px-3 py-2 text-sm">
+                <span className="flex-1">
+                  Gift card
+                  <span className="ml-2 text-xs text-muted-foreground">
+                    {[c.recipientName && `para ${c.recipientName}`, c.recipientEmail, "sin descuento"].filter(Boolean).join(" · ")}
+                  </span>
+                </span>
+                <span className="w-24 text-right">{formatPrice(c.amount)}</span>
+                <button
+                  type="button"
+                  onClick={() => setCards((current) => current.filter((_, j) => j !== i))}
+                  className="text-muted-foreground hover:text-destructive"
+                  aria-label="Quitar gift card"
+                >
+                  ✕
+                </button>
+              </li>
+            ))}
           </ul>
         )}
       </div>
@@ -271,8 +346,8 @@ export function CounterForm({
             </button>
           </div>
           <div className="grid gap-2">
-            {COUNTER_PAYMENT_METHODS.map((m) => {
-              const off = atCost ? 0 : m === "efectivo" ? cashDiscount : m === "transferencia" ? transferDiscount : 0;
+            {COUNTER_PAYMENT_METHODS.filter((m) => m !== "giftcard" || cards.length === 0).map((m) => {
+              const off = methodDiscount(m);
               const position = methods.indexOf(m);
               const selected = position >= 0;
               const isRest = splitMode && selected && position === methods.length - 1 && methods.length > 1;
@@ -305,6 +380,11 @@ export function CounterForm({
                     </span>
                     {off > 0 && <span className="text-xs font-normal text-muted-foreground">−{off}%</span>}
                   </button>
+                  {m === "giftcard" && selected && (
+                    <div className="px-3 pb-2.5">
+                      <GiftCardCodeInput value={payCard} onChange={changePayCard} />
+                    </div>
+                  )}
                   {splitMode && selected && methods.length > 1 && (
                     <div className="flex items-center gap-1 px-3 pb-2.5">
                       {isRest ? (
@@ -382,7 +462,7 @@ export function CounterForm({
               <div key={p.method} className="flex justify-between text-green-700 dark:text-green-400">
                 <span>
                   Descuento{charged.length > 1 && ` ${COUNTER_PAYMENT_LABELS[p.method].toLowerCase()}`} {p.discountPercent}%
-                  {consumableLines.length > 0 && " (productos)"}
+                  {extras > 0 && " (productos)"}
                 </span>
                 <span>− {formatPrice(p.discountAmount)}</span>
               </div>
@@ -397,7 +477,7 @@ export function CounterForm({
           )}
           <div className="flex items-center justify-between gap-2 pt-1 text-lg font-semibold">
             <span>A cobrar</span>
-            {methods.length > 0 && ticket.length > 0 ? (
+            {methods.length > 0 && hasItems && cards.length === 0 ? (
               <div className="flex w-36 items-center gap-1">
                 <span>$</span>
                 <Input
@@ -423,8 +503,9 @@ export function CounterForm({
               ))}
             </ul>
           )}
-          {splitError && ticket.length > 0 && <p className="text-xs text-destructive">{splitError}</p>}
-          {methods.length > 0 && ticket.length > 0 && (
+          {splitError && hasItems && <p className="text-xs text-destructive">{splitError}</p>}
+          {!splitError && cardError && hasItems && <p className="text-xs text-destructive">{cardError}</p>}
+          {methods.length > 0 && hasItems && cards.length === 0 && (
             <p className="text-xs text-muted-foreground">
               {adjustment === 0 ? (
                 "Podés cambiar el precio final (redondeo, precio especial)."
@@ -440,14 +521,14 @@ export function CounterForm({
         <Button size="lg" className="w-full" disabled={pending || !ready} onClick={submit}>
           {pending
             ? "Registrando…"
-            : methods.length === 0 && ticket.length > 0
+            : methods.length === 0 && hasItems
               ? "Elegí el medio de pago"
               : finalMissing
                 ? "Poné el precio final"
                 : missingCost.length > 0
                   ? "Falta el costo de un producto"
-                  : splitError && ticket.length > 0
-                  ? "Revisá los montos"
+                  : (splitError || cardError) && hasItems
+                  ? cardError && !splitError ? "Revisá la gift card" : "Revisá los montos"
                   : `Registrar venta · ${formatPrice(toCharge)}`}
         </Button>
 
@@ -461,6 +542,19 @@ export function CounterForm({
             registrada: {formatPrice(result.sale.total)}.
           </p>
         )}
+        {result.sale?.giftCards.map((c) => (
+          <div key={c.id} className="space-y-1 rounded-lg border p-3 text-sm">
+            <p>Gift card de {formatPrice(c.amount)}</p>
+            <Link href={`/admin/gift-cards/${c.id}`} className="block font-mono text-lg font-semibold hover:underline">
+              {formatGiftCardCode(c.code)}
+            </Link>
+            {c.emailed === true && <p className="text-xs text-muted-foreground">Enviada a {c.email}.</p>}
+            {c.emailed === false && (
+              <p className="text-xs text-destructive">No se pudo mandar a {c.email}. Abrila para mandarla de nuevo.</p>
+            )}
+            {c.emailed === null && <p className="text-xs text-muted-foreground">Anotale el código, o abrila para mandarla por email.</p>}
+          </div>
+        ))}
       </aside>
     </div>
   );

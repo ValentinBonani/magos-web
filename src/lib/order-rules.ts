@@ -26,6 +26,7 @@ export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   efectivo: "Efectivo (al retirar)",
   mercadopago: "Mercado Pago",
   tarjeta: "Tarjeta (posnet)",
+  giftcard: "Gift card",
 };
 
 // En el mostrador "efectivo" no es "al retirar".

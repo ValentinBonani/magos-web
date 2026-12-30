@@ -1,4 +1,6 @@
-import type { GiftCard } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { giftCards, type GiftCard } from "@/db/schema";
 import { escapeHtml, sendEmail } from "@/lib/email";
 import { formatPrice } from "@/lib/format";
 import { formatGiftCardCode } from "@/lib/gift-card-code";
@@ -28,4 +30,12 @@ export async function sendGiftCardEmail(card: GiftCard, balance: number, to: str
         p("Guardá el código: quien lo tenga puede usarla."),
     ),
   });
+}
+
+// Se la manda al email cargado en la compra y deja anotado cuándo.
+export async function deliverGiftCard(card: GiftCard) {
+  if (!card.recipientEmail) return false;
+  const sent = await sendGiftCardEmail(card, card.amount, card.recipientEmail);
+  if (sent) await db.update(giftCards).set({ sentAt: new Date() }).where(eq(giftCards.id, card.id));
+  return sent;
 }

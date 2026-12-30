@@ -174,8 +174,17 @@ function closedBetween(from: string, to: string) {
 export type StatsChannel = Channel | "mesas";
 export const STATS_CHANNELS: readonly StatsChannel[] = ["web", "mostrador", "mesas"];
 
-// Lo cobrado: con el descuento y sin el envío.
-const amount = sql<number>`coalesce(sum(${orders.total} - ${orders.shippingCost}), 0)::int`;
+// Lo pagado con gift card ya contó como venta el día que se compró: no se vuelve a sumar.
+// (Nombres literales: dentro de una subconsulta Drizzle no siempre pone el de la tabla.)
+const orderGift = sql`coalesce((select sum(gp.amount) from order_payments gp where gp.order_id = "orders"."id" and gp.method = 'giftcard'), 0)`;
+const tableGift = sql`coalesce((select sum(gp.amount) from session_payments gp where gp.session_id = "table_sessions"."id" and gp.method = 'giftcard'), 0)`;
+
+// Lo cobrado: con el descuento, sin el envío y sin lo pagado con gift card.
+const amount = sql<number>`coalesce(sum("orders"."total" - "orders"."shipping_cost" - ${orderGift}), 0)::int`;
+const tableAmount = sql<number>`coalesce(sum("table_sessions"."total" - ${tableGift}), 0)::int`;
+// Una venta pagada entera con gift card tampoco cuenta en la cantidad.
+const orderCount = sql<number>`(count(*) filter (where ${orderGift} = 0 or "orders"."total" > ${orderGift}))::int`;
+const tableCount = sql<number>`(count(*) filter (where ${tableGift} = 0 or "table_sessions"."total" > ${tableGift}))::int`;
 
 export type ChannelTotals = { amount: number; count: number };
 export type Summary = Record<StatsChannel | "all", ChannelTotals>;
@@ -183,15 +192,12 @@ export type Summary = Record<StatsChannel | "all", ChannelTotals>;
 export async function salesSummary(from: string, to: string): Promise<Summary> {
   const [rows, [mesas]] = await Promise.all([
     db
-      .select({ channel: orders.channel, amount, count: sql<number>`count(*)::int` })
+      .select({ channel: orders.channel, amount, count: orderCount })
       .from(orders)
       .where(soldBetween(from, to))
       .groupBy(orders.channel),
     db
-      .select({
-        amount: sql<number>`coalesce(sum(${tableSessions.total}), 0)::int`,
-        count: sql<number>`count(*)::int`,
-      })
+      .select({ amount: tableAmount, count: tableCount })
       .from(tableSessions)
       .where(closedBetween(from, to)),
   ]);
@@ -221,7 +227,8 @@ const itemCharged = sql`case when ${orderItems.isConsumable} then ${orderItems.u
 // de adquisición que tenía el producto al venderse. Los renglones sin costo (productos
 // cargados antes de que existiera, o ventas anteriores) no se cuentan: `uncovered` es
 // lo vendido en esos renglones. En las mesas, los turnos son ganancia completa y los
-// consumos, precio menos costo.
+// consumos, precio menos costo. Vender una gift card no da ganancia: la dan los productos o
+// la mesa que se pagan con ella.
 export type ProfitTotals = { profit: number; uncovered: number };
 export type ProfitSummary = Record<StatsChannel | "all", ProfitTotals>;
 
@@ -235,7 +242,7 @@ export async function profitSummary(from: string, to: string): Promise<ProfitSum
       })
       .from(orderItems)
       .innerJoin(orders, sql`${orders.id} = ${orderItems.orderId}`)
-      .where(soldBetween(from, to))
+      .where(and(soldBetween(from, to), eq(orderItems.isGiftCard, false)))
       .groupBy(orders.channel),
     db
       .select({ channel: orders.channel, amount: sql<number>`coalesce(sum(${orders.adjustment}), 0)::int` })
@@ -308,7 +315,7 @@ export async function salesChart(from: string, to: string): Promise<{ unit: "dia
       .where(soldBetween(from, to))
       .groupBy(bucket, orders.channel),
     db
-      .select({ bucket: tableBucket, amount: sql<number>`coalesce(sum(${tableSessions.total}), 0)::int` })
+      .select({ bucket: tableBucket, amount: tableAmount })
       .from(tableSessions)
       .where(closedBetween(from, to))
       .groupBy(tableBucket),

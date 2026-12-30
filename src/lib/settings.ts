@@ -20,12 +20,13 @@ export async function getSettings() {
   );
 }
 
-// Mismos descuentos en la web y en el mostrador; Mercado Pago y tarjeta, sin descuento.
+// Mismos descuentos en la web y en el mostrador; Mercado Pago y tarjeta, sin descuento. Lo
+// que se paga con gift card lleva el de transferencia.
 export function discountFor(
   method: PaymentMethod,
   s: { transferDiscountPercent: number; cashDiscountPercent: number },
 ) {
-  if (method === "transferencia") return s.transferDiscountPercent;
+  if (method === "transferencia" || method === "giftcard") return s.transferDiscountPercent;
   if (method === "efectivo") return s.cashDiscountPercent;
   return 0;
 }

@@ -211,6 +211,13 @@
       "when": 1798638513731,
       "tag": "0029_gift_cards",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798639067242,
+      "tag": "0030_gift_cards_local",
+      "breakpoints": true
     }
   ]
 }

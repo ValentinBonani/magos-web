@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { requireAdmin } from "@/lib/auth";
 import { sendGiftCardEmail } from "@/lib/gift-card-emails";
-import { getGiftCardDetail, GiftCardError, giftCardStatus, voidGiftCard } from "@/lib/gift-cards";
+import { findGiftCardByCode, getGiftCardDetail, GiftCardError, giftCardStatus, voidGiftCard } from "@/lib/gift-cards";
 
 export type ActionResult = { error?: string; ok?: string };
 
@@ -16,6 +16,9 @@ export async function voidCard(id: string, reason: string): Promise<ActionResult
   await requireAdmin();
   const parsed = z.object({ id: z.uuid(), reason: reasonSchema }).safeParse({ id, reason });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const detail = await getGiftCardDetail(parsed.data.id);
+  // La venta y la gift card se anulan juntas, para que no quede cobrada una sola de las dos.
+  if (detail?.card.orderId) return { error: `Para anularla, anulá la venta #${detail.orderNumber}.` };
   try {
     await db.transaction((tx) => voidGiftCard(tx, parsed.data.id, parsed.data.reason));
   } catch (error) {
@@ -24,6 +27,19 @@ export async function voidCard(id: string, reason: string): Promise<ActionResult
   }
   revalidatePath("/admin/gift-cards", "layout");
   return { ok: "Gift card anulada." };
+}
+
+export type GiftCardCheck = { error?: string; balance?: number };
+
+// Saldo de una gift card por su código, antes de cobrar con ella.
+export async function checkGiftCard(code: string): Promise<GiftCardCheck> {
+  await requireAdmin();
+  const parsed = z.string().max(100).safeParse(code);
+  const found = parsed.success ? await findGiftCardByCode(parsed.data) : null;
+  if (!found) return { error: "No encontramos una gift card con ese código." };
+  if (found.card.voidedAt) return { error: "Esa gift card está anulada." };
+  if (found.balance <= 0) return { error: "La gift card ya no tiene saldo." };
+  return { balance: found.balance };
 }
 
 export async function resendCard(id: string, email: string): Promise<ActionResult> {

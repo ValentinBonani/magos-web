@@ -152,12 +152,13 @@ export const productImages = pgTable(
 
 // ---------- Pedidos ----------
 
-// "tarjeta" es solo para ventas del mostrador (posnet).
-export const PAYMENT_METHODS = ["transferencia", "efectivo", "mercadopago", "tarjeta"] as const;
+// "tarjeta" es solo para ventas del mostrador (posnet). "giftcard": se paga con saldo de una
+// gift card; no entra plata (entró al venderla), así que no cuenta en caja, banco ni ventas.
+export const PAYMENT_METHODS = ["transferencia", "efectivo", "mercadopago", "tarjeta", "giftcard"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export const paymentMethodEnum = pgEnum("payment_method", PAYMENT_METHODS);
 
-export const COUNTER_PAYMENT_METHODS = ["efectivo", "transferencia", "tarjeta"] as const satisfies readonly PaymentMethod[];
+export const COUNTER_PAYMENT_METHODS = ["efectivo", "transferencia", "tarjeta", "giftcard"] as const satisfies readonly PaymentMethod[];
 export type CounterPaymentMethod = (typeof COUNTER_PAYMENT_METHODS)[number];
 
 // Pedidos de la web o ventas registradas en el mostrador del local.
@@ -261,6 +262,9 @@ export const orderItems = pgTable(
     // de pago ni stock. consumableId queda vacío si el consumible se borra.
     isConsumable: boolean("is_consumable").notNull().default(false),
     consumableId: uuid("consumable_id").references((): AnyPgColumn => consumables.id, { onDelete: "set null" }),
+    // Venta de una gift card. Va también con isConsumable (sin descuento ni stock). No
+    // cuenta en la ganancia: se gana cuando se usa.
+    isGiftCard: boolean("is_gift_card").notNull().default(false),
   },
   (t) => [
     index("order_items_order_idx").on(t.orderId),
@@ -560,7 +564,7 @@ export const sessionItems = pgTable(
 ).enableRLS();
 
 // Pagos de la mesa: a cuenta (alguien que se va antes) o al liberarla. Puede haber
-// varios, con medios distintos (efectivo, transferencia, tarjeta).
+// varios, con medios distintos (efectivo, transferencia, tarjeta, gift card).
 export const sessionPayments = pgTable(
   "session_payments",
   {
@@ -570,11 +574,14 @@ export const sessionPayments = pgTable(
       .references(() => tableSessions.id, { onDelete: "cascade" }),
     method: paymentMethodEnum("method").notNull(),
     amount: integer("amount").notNull(),
+    // Con qué gift card se pagó (para devolverle el saldo si se borra el pago).
+    giftCardId: uuid("gift_card_id").references((): AnyPgColumn => giftCards.id, { onDelete: "restrict" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index("session_payments_session_idx").on(t.sessionId),
     check("session_payments_amount_positive", sql`${t.amount} > 0`),
+    check("session_payments_gift_card", sql`(${t.method}::text = 'giftcard') = (${t.giftCardId} is not null)`),
   ],
 ).enableRLS();
 

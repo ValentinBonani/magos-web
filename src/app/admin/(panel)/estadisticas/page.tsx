@@ -126,6 +126,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/admin/esta
           mostrador y mesas cobradas, por fecha del pedido (las mesas, por la hora en que se
           liberaron). Montos con descuento y sin envío. En la ganancia, los turnos de las
           mesas cuentan completos. Más vendidos: solo productos (sin consumibles ni turnos).
+          Las gift cards suman el día que se venden y dan ganancia cuando se usan.
         </p>
       </div>
 

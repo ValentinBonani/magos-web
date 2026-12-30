@@ -65,11 +65,20 @@ export default async function CounterPage() {
   const sold = today.filter((o) => o.status === "entregado");
   const byMethod = new Map<PaymentMethod, number>();
   for (const o of sold) for (const p of methodsOf(o)) byMethod.set(p.method, (byMethod.get(p.method) ?? 0) + p.amount);
-  const totalToday = sold.reduce((sum, o) => sum + o.total, 0);
+  // Lo pagado con gift card va aparte y no suma: esa plata entró, y se facturó, al venderla.
+  const takeGift = (map: Map<PaymentMethod, number>) => {
+    const gift = map.get("giftcard") ?? 0;
+    map.delete("giftcard");
+    return gift;
+  };
+  const giftToday = takeGift(byMethod);
+  const totalToday = sold.reduce((sum, o) => sum + o.total, 0) - giftToday;
+  const paidWithGift = (o: (typeof today)[number]) => methodsOf(o).every((p) => p.method === "giftcard");
 
   const tablesByMethod = new Map<PaymentMethod, number>();
   for (const p of tablePayments) tablesByMethod.set(p.method, (tablesByMethod.get(p.method) ?? 0) + p.amount);
-  const tablesTotal = tablesToday.reduce((sum, t) => sum + (t.total ?? 0), 0);
+  const giftTables = takeGift(tablesByMethod);
+  const tablesTotal = tablesToday.reduce((sum, t) => sum + (t.total ?? 0), 0) - giftTables;
 
   // Total del día del local (mostrador + mesas), por medio de pago: para facturar.
   const dayByMethod = new Map(byMethod);
@@ -85,6 +94,7 @@ export default async function CounterPage() {
         consumables={menu}
         transferDiscount={settings.transferDiscountPercent}
         cashDiscount={settings.cashDiscountPercent}
+        giftCardLimits={{ amounts: settings.giftCardAmounts, min: settings.giftCardMin, max: settings.giftCardMax }}
       />
 
       <section className="space-y-3">
@@ -93,6 +103,7 @@ export default async function CounterPage() {
           <p className="text-sm text-muted-foreground">
             {sold.length} {sold.length === 1 ? "venta" : "ventas"} · {formatPrice(totalToday)}
             {[...byMethod].map(([method, total]) => ` · ${COUNTER_PAYMENT_LABELS[method]} ${formatPrice(total)}`)}
+            {giftToday > 0 && ` · aparte, con gift card ${formatPrice(giftToday)}`}
           </p>
         </div>
         {today.length === 0 ? (
@@ -112,7 +123,7 @@ export default async function CounterPage() {
                           .join(" + ")}
                   </span>
                   {o.customerName !== "Mostrador" && <span className="text-muted-foreground">{o.customerName}</span>}
-                  {o.status === "entregado" && (
+                  {o.status === "entregado" && !(paidWithGift(o) && !o.invoiceNumber) && (
                     <span className={o.invoiceNumber ? "text-muted-foreground" : "text-amber-700 dark:text-amber-400"}>
                       {o.invoiceNumber ? `Factura ${o.invoiceNumber}` : "Sin factura"}
                     </span>
@@ -135,6 +146,7 @@ export default async function CounterPage() {
           <p className="text-sm text-muted-foreground">
             {tablesToday.length} {tablesToday.length === 1 ? "mesa cobrada" : "mesas cobradas"} · {formatPrice(tablesTotal)}
             {[...tablesByMethod].map(([method, total]) => ` · ${COUNTER_PAYMENT_LABELS[method]} ${formatPrice(total)}`)}
+            {giftTables > 0 && ` · aparte, con gift card ${formatPrice(giftTables)}`}
           </p>
           <Link href="/admin/mesas/historial" className="text-sm text-primary hover:underline">
             Ver detalle
@@ -148,6 +160,12 @@ export default async function CounterPage() {
         {dayByMethod.size > 0 && (
           <p className="text-sm text-muted-foreground">
             {[...dayByMethod].map(([method, total]) => `${COUNTER_PAYMENT_LABELS[method]} ${formatPrice(total)}`).join(" · ")}
+          </p>
+        )}
+        {giftToday + giftTables > 0 && (
+          <p className="text-sm text-muted-foreground">
+            Aparte se usaron {formatPrice(giftToday + giftTables)} de gift cards. No suman ni se facturan: se facturaron al
+            venderlas.
           </p>
         )}
       </section>

@@ -11,6 +11,7 @@ import {
   type CounterPaymentMethod,
 } from "@/db/schema";
 import { formatPrice } from "@/lib/format";
+import { returnGiftCardUses, returnToGiftCard, spendGiftCard } from "@/lib/gift-cards";
 
 // Lógica de las mesas de juego. Toda modificación de una sesión abierta va en una
 // transacción que bloquea la sesión, así dos clics simultáneos no la dejan inconsistente.
@@ -225,8 +226,9 @@ export async function setItemQuantity(itemId: string, quantity: number) {
   });
 }
 
-// Pago a cuenta o al liberar. No puede pasarse de lo que falta pagar.
-export async function addPayment(sessionId: string, method: CounterPaymentMethod, amount: number) {
+// Pago a cuenta o al liberar. No puede pasarse de lo que falta pagar. Con gift card, se
+// descuenta del saldo en el momento.
+export async function addPayment(sessionId: string, method: CounterPaymentMethod, amount: number, giftCardCode = "") {
   await db.transaction(async (tx) => {
     await lockOpen(tx, sessionId);
     const detail = await totalsIn(tx, sessionId);
@@ -237,7 +239,8 @@ export async function addPayment(sessionId: string, method: CounterPaymentMethod
           : `El pago es mayor a lo que falta (${formatPrice(detail.pending)}).`,
       );
     }
-    await tx.insert(sessionPayments).values({ sessionId, method, amount });
+    const giftCardId = method === "giftcard" ? (await spendGiftCard(tx, giftCardCode, amount, { sessionId })).card.id : null;
+    await tx.insert(sessionPayments).values({ sessionId, method, amount, giftCardId });
   });
 }
 
@@ -246,7 +249,11 @@ export async function removePayment(paymentId: string) {
     const [payment] = await tx.select().from(sessionPayments).where(eq(sessionPayments.id, paymentId)).limit(1);
     if (!payment) return;
     await lockOpen(tx, payment.sessionId);
-    await tx.delete(sessionPayments).where(eq(sessionPayments.id, paymentId));
+    const deleted = await tx.delete(sessionPayments).where(eq(sessionPayments.id, paymentId)).returning();
+    // Si otra pantalla lo borró recién, el saldo ya volvió.
+    if (deleted.length > 0 && payment.giftCardId) {
+      await returnToGiftCard(tx, payment.giftCardId, payment.amount, { sessionId: payment.sessionId });
+    }
   });
 }
 
@@ -278,7 +285,7 @@ export async function closeSession(sessionId: string) {
 }
 
 // Anular una mesa abierta (se abrió por error) o una ya cobrada (se cargó mal). No
-// cuenta en ventas ni en estadísticas.
+// cuenta en ventas ni en estadísticas. Lo pagado con gift card vuelve a su saldo.
 export async function voidSession(sessionId: string, reason: string) {
   return db.transaction(async (tx) => {
     const [session] = await tx.select().from(tableSessions).where(eq(tableSessions.id, sessionId)).for("update");
@@ -287,6 +294,7 @@ export async function voidSession(sessionId: string, reason: string) {
       .update(tableSessions)
       .set({ status: "anulada", voidReason: reason, closedAt: session.closedAt ?? new Date() })
       .where(eq(tableSessions.id, sessionId));
+    await returnGiftCardUses(tx, { sessionId });
     return true;
   });
 }

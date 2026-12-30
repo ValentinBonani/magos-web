@@ -51,7 +51,10 @@ export default async function TablesHistoryPage({ searchParams }: PageProps<"/ad
   for (const p of payments) {
     if (closedIds.has(p.sessionId)) byMethod.set(p.method, (byMethod.get(p.method) ?? 0) + p.amount);
   }
-  const total = closed.reduce((sum, s) => sum + (s.total ?? 0), 0);
+  // Lo pagado con gift card no suma: esa plata entró al venderla.
+  const gift = byMethod.get("giftcard") ?? 0;
+  byMethod.delete("giftcard");
+  const total = closed.reduce((sum, s) => sum + (s.total ?? 0), 0) - gift;
 
   return (
     <div className="space-y-6">
@@ -93,6 +96,7 @@ export default async function TablesHistoryPage({ searchParams }: PageProps<"/ad
       <p className="text-sm text-muted-foreground">
         {closed.length} {closed.length === 1 ? "mesa cobrada" : "mesas cobradas"} · {formatPrice(total)}
         {[...byMethod].map(([method, amount]) => ` · ${COUNTER_PAYMENT_LABELS[method]} ${formatPrice(amount)}`)}
+        {gift > 0 && ` · aparte, con gift card ${formatPrice(gift)}`}
       </p>
 
       {sessions.length === 0 ? (

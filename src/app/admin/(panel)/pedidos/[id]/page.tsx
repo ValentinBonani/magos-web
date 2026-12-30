@@ -6,6 +6,8 @@ import { db } from "@/db";
 import { orderPayments, orders } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
+import { formatGiftCardCode } from "@/lib/gift-card-code";
+import { giftCardsOfOrder } from "@/lib/gift-cards";
 import { isBlocked } from "@/lib/contacts";
 import { COUNTER_PAYMENT_LABELS, formatDateTime, PAYMENT_LABELS } from "@/lib/order-rules";
 import { CANCELLABLE, getOrderItems } from "@/lib/orders";
@@ -30,10 +32,11 @@ export default async function OrderDetailPage({ params }: PageProps<"/admin/pedi
   const [order] = await db.select().from(orders).where(eq(orders.id, id)).limit(1);
   if (!order) notFound();
   const isCounterSale = order.channel === "mostrador";
-  const [items, blocked, payments] = await Promise.all([
+  const [items, blocked, payments, giftCards] = await Promise.all([
     getOrderItems(order.id),
     isCounterSale ? false : isBlocked(order.customerEmail, order.customerPhone),
     db.select().from(orderPayments).where(eq(orderPayments.orderId, order.id)).orderBy(asc(orderPayments.method)),
+    giftCardsOfOrder(order.id),
   ]);
   // Venta del mostrador pagada con varios medios: cada parte con su descuento.
   const splitPayments = payments.length > 1 ? payments : null;
@@ -149,6 +152,25 @@ export default async function OrderDetailPage({ params }: PageProps<"/admin/pedi
               </div>
             </div>
           </section>
+
+          {giftCards.sold.length + giftCards.used.length > 0 && (
+            <section className="space-y-2 rounded-xl border p-4 text-sm">
+              <h2 className="font-semibold">Gift cards</h2>
+              <ul className="space-y-1">
+                {[
+                  ...giftCards.sold.map((c) => ({ ...c, label: `Vendida · ${formatPrice(c.amount)}` })),
+                  ...giftCards.used.map((c) => ({ ...c, label: "Usada para pagar" })),
+                ].map((c) => (
+                  <li key={c.id} className="flex justify-between gap-2">
+                    <Link href={`/admin/gift-cards/${c.id}`} className="font-mono text-primary hover:underline">
+                      {c.code ? formatGiftCardCode(c.code) : "Sin código"}
+                    </Link>
+                    <span className="text-muted-foreground">{c.label}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {order.paymentMethod === "transferencia" && (
             <section className="space-y-3 rounded-xl border p-4 text-sm">

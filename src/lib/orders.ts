@@ -13,6 +13,8 @@ import {
   type PaymentMethod,
 } from "@/db/schema";
 import { emailKey, isBlocked, phoneKey } from "@/lib/contacts";
+import { formatPrice } from "@/lib/format";
+import { activateGiftCard, createGiftCard, returnGiftCardUses, spendGiftCard, voidOrderGiftCards } from "@/lib/gift-cards";
 import { createPreference, getPayment, refundPayment } from "@/lib/mercadopago";
 import {
   sendAdminRefundFailedEmail,
@@ -166,7 +168,7 @@ async function checkCustomerLimits(input: { customerEmail: string; customerPhone
   }
 }
 
-export type WebPaymentMethod = Exclude<PaymentMethod, "tarjeta">;
+export type WebPaymentMethod = Exclude<PaymentMethod, "tarjeta" | "giftcard">;
 
 export async function createOrder(input: {
   lines: CartLine[];
@@ -377,12 +379,22 @@ async function priceConsumables(lines: { consumableId: string; quantity: number 
   });
 }
 
+export type CounterGiftCard = {
+  amount: number;
+  buyerName: string;
+  recipientName: string;
+  recipientEmail: string;
+  message: string;
+};
+
 // Venta en el local: descuenta el stock y queda registrada como entregada. Se puede
 // pagar con varios medios (ver splitPayment): cada parte lleva el descuento de su medio,
 // solo sobre los productos (los consumibles no llevan). `finalTotal`: precio final
 // cargado a mano (redondeo, precio a un amigo); la diferencia con lo calculado queda
 // como ajuste y se suma a la última parte. `atCost`: un socio se lleva los productos al
 // precio de adquisición, sin descuento por medio de pago (los consumibles no cambian).
+// `giftCards`: gift cards que se venden, sin descuento; quedan activas en el momento.
+// `giftCardCode`: la gift card con que se paga, si uno de los medios es ese.
 export async function createCounterSale(input: {
   lines: CartLine[];
   consumableLines?: { consumableId: string; quantity: number }[];
@@ -390,10 +402,13 @@ export async function createCounterSale(input: {
   customerName: string | null;
   finalTotal?: number | null;
   atCost?: boolean;
+  giftCards?: CounterGiftCard[];
+  giftCardCode?: string;
 }) {
   const quantities = mergeLines(input.lines);
   const extras = await priceConsumables(input.consumableLines ?? []);
-  if (quantities.size === 0 && extras.length === 0) throw new OrderError("Agregá al menos un producto.");
+  const newCards = input.giftCards ?? [];
+  if (quantities.size === 0 && extras.length === 0 && newCards.length === 0) throw new OrderError("Agregá al menos un producto.");
   const priced = quantities.size > 0 ? await priceItems(quantities, { allowHidden: true }) : [];
   const items = input.atCost
     ? priced.map((i) => {
@@ -403,8 +418,20 @@ export async function createCounterSale(input: {
     : priced;
 
   const productsSubtotal = items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
-  const extrasSubtotal = extras.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
   const settings = await getSettings();
+  for (const card of newCards) {
+    if (card.amount < settings.giftCardMin || card.amount > settings.giftCardMax) {
+      throw new OrderError(`La gift card tiene que ser de entre ${formatPrice(settings.giftCardMin)} y ${formatPrice(settings.giftCardMax)}.`);
+    }
+  }
+  if (newCards.length > 0) {
+    if (input.payments.some((p) => p.method === "giftcard")) throw new OrderError("No se puede comprar una gift card con otra.");
+    // Se paga lo mismo que vale.
+    if (input.finalTotal != null) throw new OrderError("Con una gift card en la venta no se puede cambiar el precio final.");
+  }
+  // Lo que no lleva descuento: consumibles y gift cards.
+  const extrasSubtotal =
+    extras.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0) + newCards.reduce((sum, c) => sum + c.amount, 0);
   const percentFor = (m: CounterPaymentMethod) => (items.length > 0 && !input.atCost ? discountFor(m, settings) : 0);
   const base = splitPayment(productsSubtotal, extrasSubtotal, input.payments, percentFor);
   if ("error" in base) throw new OrderError(base.error);
@@ -453,17 +480,32 @@ export async function createCounterSale(input: {
         expiresAt: null,
       })
       .returning();
-    await tx.insert(orderItems).values([...items, ...extras].map((i) => ({ ...i, orderId: created.id })));
+    const cardItems = newCards.map((c) => ({ name: "Gift card", unitPrice: c.amount, quantity: 1, isConsumable: true, isGiftCard: true }));
+    await tx.insert(orderItems).values([...items, ...extras, ...cardItems].map((i) => ({ ...i, orderId: created.id })));
     await tx.insert(orderPayments).values(split.parts.map((p) => ({ ...p, orderId: created.id })));
-    return created;
+
+    const giftPart = split.parts.find((p) => p.method === "giftcard");
+    if (giftPart && giftPart.amount > 0) {
+      await spendGiftCard(tx, input.giftCardCode ?? "", giftPart.amount, { orderId: created.id });
+    }
+    const giftCards = [];
+    for (const card of newCards) {
+      const pending = await createGiftCard(tx, { ...card, orderId: created.id });
+      giftCards.push(await activateGiftCard(tx, pending.id));
+    }
+    return { order: created, giftCards };
   });
 }
 
-// Anula una venta del mostrador (se cargó mal o hubo devolución): vuelve el stock.
+// Anula una venta del mostrador (se cargó mal o hubo devolución): vuelve el stock y el saldo
+// de la gift card con que se pagó, y se anulan las que se vendieron (GiftCardError si alguna
+// ya se usó).
 export async function voidCounterSale(id: string, reason: string) {
   return db.transaction(async (tx) => {
     const current = await lockOrder(tx, id);
     if (!current || current.channel !== "mostrador" || current.status !== "entregado") return null;
+    await voidOrderGiftCards(tx, id, reason);
+    await returnGiftCardUses(tx, { orderId: id });
     await releaseStock(tx, id);
     return update(tx, id, { status: "cancelado", cancelReason: reason });
   });

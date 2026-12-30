@@ -21,6 +21,7 @@ import {
   voidSession,
   type ActionResult,
 } from "../actions";
+import { EMPTY_GIFT_CARD, GiftCardCodeInput, type GiftCardEntry } from "../../gift-cards/code-input";
 import { useNow } from "../clock";
 
 type Turn = { id: string; name: string; minutes: number; price: number };
@@ -280,15 +281,21 @@ function PaymentsAside({
   const [method, setMethod] = useState<CounterPaymentMethod | null>(null);
   // Vacío = lo que falta.
   const [amount, setAmount] = useState("");
-  const value = amount.trim() === "" ? totals.pending : toInt(amount);
+  const [giftCard, setGiftCard] = useState<GiftCardEntry>(EMPTY_GIFT_CARD);
+  const cardBalance = method === "giftcard" ? (giftCard.check?.balance ?? 0) : Infinity;
+  // Con gift card, vacío = lo que falta o todo el saldo, lo que sea menor.
+  const suggested = Math.min(totals.pending, cardBalance);
+  const value = amount.trim() === "" ? suggested : toInt(amount);
+  const tooMuch = method === "giftcard" && cardBalance > 0 && value > cardBalance;
 
   function pay() {
-    if (!method || value <= 0) return;
+    if (!method || value <= 0 || tooMuch) return;
     act(async () => {
-      const r = await addPayment(sessionId, method, value);
+      const r = await addPayment(sessionId, method, value, method === "giftcard" ? giftCard.code : "");
       if (!r.error) {
         setAmount("");
         setMethod(null);
+        setGiftCard(EMPTY_GIFT_CARD);
       }
       return r;
     });
@@ -348,7 +355,7 @@ function PaymentsAside({
 
       {totals.pending > 0 && (
         <div className="space-y-2">
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             {COUNTER_PAYMENT_METHODS.map((m) => (
               <button
                 key={m}
@@ -363,6 +370,7 @@ function PaymentsAside({
               </button>
             ))}
           </div>
+          {method === "giftcard" && <GiftCardCodeInput value={giftCard} onChange={setGiftCard} />}
           <div className="flex gap-2">
             <div className="flex flex-1 items-center gap-1">
               <span className="text-sm text-muted-foreground">$</span>
@@ -370,16 +378,17 @@ function PaymentsAside({
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 inputMode="numeric"
-                placeholder={totals.pending.toLocaleString("es-AR")}
+                placeholder={(suggested || totals.pending).toLocaleString("es-AR")}
                 aria-label="Monto (vacío = todo lo que falta)"
               />
             </div>
-            <Button onClick={pay} disabled={disabled || !method || value <= 0}>
+            <Button onClick={pay} disabled={disabled || !method || value <= 0 || tooMuch}>
               Registrar pago
             </Button>
           </div>
+          {tooMuch && <p className="text-xs text-destructive">A la gift card le quedan {formatPrice(cardBalance)}.</p>}
           <p className="text-xs text-muted-foreground">
-            Vacío = todo lo que falta. Para un pago a cuenta (alguien que se va antes) o pagos
+            Vacío = todo lo que falta (con gift card, hasta donde alcance el saldo). Para un pago a cuenta (alguien que se va antes) o pagos
             con medios distintos, poné el monto de cada uno.
           </p>
         </div>

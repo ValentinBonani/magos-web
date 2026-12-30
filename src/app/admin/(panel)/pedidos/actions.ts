@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { orders } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
+import { GiftCardError } from "@/lib/gift-cards";
 import { cancelOrder, confirmCashOrder, markDelivered, markPaid, markReady, voidCounterSale } from "@/lib/orders";
 import { blockContacts } from "../configuracion/actions";
 
@@ -51,9 +52,14 @@ export async function orderAction(
     }
     case "void": {
       const reason = String(formData.get("reason") ?? "").trim().slice(0, 300);
-      result = (await voidCounterSale(id, reason || "Venta anulada."))
-        ? { ok: "Venta anulada. Se devolvió el stock." }
-        : { error: "Esta venta ya no se puede anular." };
+      try {
+        result = (await voidCounterSale(id, reason || "Venta anulada."))
+          ? { ok: "Venta anulada. Se devolvió el stock." }
+          : { error: "Esta venta ya no se puede anular." };
+      } catch (error) {
+        if (!(error instanceof GiftCardError)) throw error;
+        result = { error: "No se puede anular: ya se usó una gift card de esta venta." };
+      }
       break;
     }
     case "block": {

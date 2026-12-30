@@ -396,11 +396,19 @@ Pasos:
   `gift_card_movements` (el saldo es la suma de los movimientos); lógica en
   `src/lib/gift-cards.ts` (todo recibe la transacción de quien llama y bloquea la gift card).
   `/admin/gift-cards`: buscar, filtrar, ver saldo y movimientos, mandar por email, anular si
-  no se usó. Montos y límites en Configuración. Prueba automática (20 casos) OK; falta probar
-  dos usos simultáneos (con la etapa 2). ⬜ Prueba del dueño.
-- ⬜ 2. Local: venderla en Mostrador; usarla en Mostrador y Mesas (medio de pago
-  `giftcard`); Caja, Cuentas (no contarla como banco: hoy va todo lo que no es efectivo) y
-  Estadísticas. Anular la gift card y su venta tienen que ir juntas.
+  no se usó. Montos y límites en Configuración. Prueba automática (20 casos y
+  usos simultáneos) OK. ⬜ Prueba del dueño.
+- 🟡 2. Local (migración `0030_gift_cards_local`, aplicada): medio de pago `giftcard`,
+  `order_items.is_gift_card` y `session_payments.gift_card_id`.
+  - **Mostrador:** "Vender una gift card" (monto, de/para, email y dedicatoria opcionales) y
+    pagar con una (código + "Ver saldo"; si no alcanza, pasa a varios medios). Con una gift
+    card en la venta no se cambia el precio final ni se paga con otra. Una por venta como
+    medio de pago (en Mesas, las que quieran).
+  - **Anular:** la venta y sus gift cards se anulan juntas (no se puede si alguna se usó);
+    anular una venta o mesa, o borrar un pago de mesa, devuelve el saldo.
+  - **Caja, Cuentas y Estadísticas:** lo pagado con gift card no suma en ventas, caja ni
+    banco; la ganancia cuenta al usarla. En Mostrador e Historial de mesas va aparte.
+  - Prueba automática (15 casos) OK. ⬜ Prueba del dueño.
 - ⬜ 3. Venta web: página `/gift-card`, pago, emails y envío programado.
 - ⬜ 4. Uso en la web: código en el checkout, pago combinado y devolución del saldo. Se
   publica junto con la 3. Actualizar el texto del email (hoy dice que se usa en el local).

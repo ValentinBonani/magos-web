@@ -91,6 +91,12 @@ export async function spendGiftCard(tx: Tx, code: string, amount: number, use: G
   return { card, balance: balance - amount };
 }
 
+// Devuelve una parte puntual: se borró un pago de una mesa abierta.
+export async function returnToGiftCard(tx: Tx, giftCardId: string, amount: number, use: GiftCardUse) {
+  await lockCard(tx, eq(giftCards.id, giftCardId));
+  await tx.insert(giftCardMovements).values({ giftCardId, kind: "devolucion", amount, ...use });
+}
+
 // Se canceló el pedido o se anuló la mesa: vuelve a cada gift card lo que se había usado ahí
 // y todavía no volvió. Repetirla no devuelve dos veces.
 export async function returnGiftCardUses(tx: Tx, use: GiftCardUse) {
@@ -130,6 +136,16 @@ export async function voidGiftCard(tx: Tx, id: string, reason: string) {
     .where(eq(giftCards.id, id))
     .returning();
   return voided;
+}
+
+// Se anula la venta con que se compraron: se anulan todas, o ninguna si alguna ya se usó.
+export async function voidOrderGiftCards(tx: Tx, orderId: string, reason: string) {
+  const cards = await tx
+    .select({ id: giftCards.id })
+    .from(giftCards)
+    .where(and(eq(giftCards.orderId, orderId), isNull(giftCards.voidedAt)))
+    .orderBy(asc(giftCards.id));
+  for (const { id } of cards) await voidGiftCard(tx, id, reason);
 }
 
 // ---------- Lectura (panel) ----------
@@ -184,6 +200,27 @@ export async function listGiftCards({ q, status, page }: { q: string; status: Gi
 export async function outstandingBalance() {
   const [row] = await db.select({ total: sql<number>`coalesce(sum(${giftCardMovements.amount}), 0)::int` }).from(giftCardMovements);
   return row.total;
+}
+
+// Para cobrar: la gift card y su saldo, por código.
+export async function findGiftCardByCode(code: string) {
+  const normalized = normalizeGiftCardCode(code);
+  if (!normalized) return null;
+  const [row] = await db.select({ card: giftCards, balance }).from(giftCards).where(eq(giftCards.code, normalized)).limit(1);
+  return row ?? null;
+}
+
+// Gift cards de una venta: las que se compraron y las que se usaron para pagarla.
+export async function giftCardsOfOrder(orderId: string) {
+  const [sold, used] = await Promise.all([
+    db.select().from(giftCards).where(eq(giftCards.orderId, orderId)).orderBy(asc(giftCards.createdAt), asc(giftCards.id)),
+    db
+      .selectDistinct({ id: giftCards.id, code: giftCards.code })
+      .from(giftCardMovements)
+      .innerJoin(giftCards, eq(giftCards.id, giftCardMovements.giftCardId))
+      .where(and(eq(giftCardMovements.orderId, orderId), eq(giftCardMovements.kind, "uso"))),
+  ]);
+  return { sold, used };
 }
 
 export async function getGiftCardDetail(id: string) {

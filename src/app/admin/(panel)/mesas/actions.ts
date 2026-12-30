@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { COUNTER_PAYMENT_METHODS } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
+import { GiftCardError } from "@/lib/gift-cards";
 import * as tables from "@/lib/table-sessions";
 
 export type ActionResult = { error?: string };
@@ -22,7 +23,7 @@ async function run(fn: () => Promise<unknown>): Promise<ActionResult> {
   try {
     await fn();
   } catch (error) {
-    if (error instanceof tables.TableError) return { error: error.message };
+    if (error instanceof tables.TableError || error instanceof GiftCardError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: error.issues[0].message };
     throw error;
   }
@@ -73,12 +74,13 @@ export async function setItemQuantity(itemId: string, quantity: number) {
   return run(() => tables.setItemQuantity(id.parse(itemId), z.number().int().min(0).max(999).parse(quantity)));
 }
 
-export async function addPayment(sessionId: string, method: string, amount: number) {
+export async function addPayment(sessionId: string, method: string, amount: number, giftCardCode = "") {
   return run(() =>
     tables.addPayment(
       id.parse(sessionId),
       z.enum(COUNTER_PAYMENT_METHODS, { error: "Elegí el medio de pago." }).parse(method),
       z.number({ error: "Ingresá el monto." }).int().min(1, "El monto tiene que ser mayor a 0.").parse(amount),
+      z.string().trim().max(100).parse(giftCardCode),
     ),
   );
 }

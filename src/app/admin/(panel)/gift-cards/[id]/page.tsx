@@ -84,8 +84,17 @@ export default async function GiftCardPage({ params }: PageProps<"/admin/gift-ca
         id={card.id}
         defaultEmail={card.recipientEmail || card.buyerEmail}
         canResend={status === "activa"}
-        canVoid={status === "pendiente" || (status === "activa" && balance === card.amount)}
+        canVoid={!card.orderId && (status === "pendiente" || (status === "activa" && balance === card.amount))}
       />
+      {card.orderId && status === "activa" && balance === card.amount && (
+        <p className="text-sm text-muted-foreground">
+          Para anularla, anulá{" "}
+          <Link href={`/admin/pedidos/${card.orderId}`} className="underline">
+            la venta #{orderNumber}
+          </Link>
+          .
+        </p>
+      )}
 
       {movements.length > 0 && (
         <div className="space-y-2">
