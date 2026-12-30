@@ -1,0 +1,205 @@
+import { randomBytes, randomInt } from "node:crypto";
+import { and, asc, desc, eq, gt, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { db } from "@/db";
+import { giftCardMovements, giftCards, orders, tableSessions, type GiftCard } from "@/db/schema";
+import { formatPrice } from "@/lib/format";
+import { normalizeGiftCardCode } from "@/lib/gift-card-code";
+
+// Gift cards. El saldo es la suma de los movimientos. Todo lo que lo cambia recibe la
+// transacción de quien llama (el pedido o la mesa que la usa) y bloquea la fila de la gift
+// card, así dos usos simultáneos no pueden gastar el mismo saldo.
+
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+export class GiftCardError extends Error {}
+
+// Sin I, L, O ni U: no se confunden al dictarlo o copiarlo a mano. 12 caracteres = 60 bits.
+const CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+const CODE_LENGTH = 12;
+
+function newCode() {
+  return Array.from({ length: CODE_LENGTH }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
+}
+
+// ---------- Escritura ----------
+
+export type NewGiftCard = {
+  amount: number;
+  orderId?: string | null;
+  buyerName?: string;
+  buyerEmail?: string;
+  recipientName?: string;
+  recipientEmail?: string;
+  message?: string;
+  sendAt?: Date | null;
+};
+
+// Queda esperando el pago: sin código ni saldo hasta activateGiftCard.
+export async function createGiftCard(tx: Tx, input: NewGiftCard) {
+  if (!Number.isInteger(input.amount) || input.amount <= 0) throw new GiftCardError("El monto de la gift card no es válido.");
+  const [card] = await tx
+    .insert(giftCards)
+    .values({ ...input, token: randomBytes(24).toString("base64url") })
+    .returning();
+  return card;
+}
+
+async function lockCard(tx: Tx, where: SQL) {
+  const [card] = await tx.select().from(giftCards).where(where).for("update");
+  return card ?? null;
+}
+
+async function balanceIn(tx: Tx, giftCardId: string) {
+  const [row] = await tx
+    .select({ balance: sql<number>`coalesce(sum(${giftCardMovements.amount}), 0)::int` })
+    .from(giftCardMovements)
+    .where(eq(giftCardMovements.giftCardId, giftCardId));
+  return row.balance;
+}
+
+// Se acreditó el pago: genera el código y carga el saldo. Repetirla no cambia nada (Mercado
+// Pago puede avisar dos veces).
+export async function activateGiftCard(tx: Tx, id: string) {
+  const card = await lockCard(tx, eq(giftCards.id, id));
+  if (!card) throw new GiftCardError("La gift card no existe.");
+  if (card.voidedAt) throw new GiftCardError("La gift card está anulada.");
+  if (card.activatedAt) return card;
+  const [active] = await tx
+    .update(giftCards)
+    .set({ code: newCode(), activatedAt: new Date() })
+    .where(eq(giftCards.id, id))
+    .returning();
+  await tx.insert(giftCardMovements).values({ giftCardId: id, kind: "carga", amount: card.amount, orderId: card.orderId });
+  return active;
+}
+
+// Dónde se usa: un pedido (o venta del mostrador) o una mesa.
+export type GiftCardUse = { orderId: string } | { sessionId: string };
+
+export async function spendGiftCard(tx: Tx, code: string, amount: number, use: GiftCardUse) {
+  if (!Number.isInteger(amount) || amount <= 0) throw new GiftCardError("El monto a usar no es válido.");
+  const normalized = normalizeGiftCardCode(code);
+  const card = normalized ? await lockCard(tx, eq(giftCards.code, normalized)) : null;
+  if (!card) throw new GiftCardError("No encontramos una gift card con ese código.");
+  if (card.voidedAt) throw new GiftCardError("Esa gift card está anulada.");
+  const balance = await balanceIn(tx, card.id);
+  if (amount > balance) {
+    throw new GiftCardError(balance === 0 ? "La gift card ya no tiene saldo." : `A la gift card le quedan ${formatPrice(balance)}.`);
+  }
+  await tx.insert(giftCardMovements).values({ giftCardId: card.id, kind: "uso", amount: -amount, ...use });
+  return { card, balance: balance - amount };
+}
+
+// Se canceló el pedido o se anuló la mesa: vuelve a cada gift card lo que se había usado ahí
+// y todavía no volvió. Repetirla no devuelve dos veces.
+export async function returnGiftCardUses(tx: Tx, use: GiftCardUse) {
+  const where =
+    "orderId" in use ? eq(giftCardMovements.orderId, use.orderId) : eq(giftCardMovements.sessionId, use.sessionId);
+  // La carga también apunta al pedido (el de la compra): no es un uso.
+  const onlyUses = and(where, sql`${giftCardMovements.kind} in ('uso', 'devolucion')`);
+  const cards = await tx
+    .selectDistinct({ id: giftCardMovements.giftCardId })
+    .from(giftCardMovements)
+    .where(onlyUses)
+    .orderBy(asc(giftCardMovements.giftCardId));
+  for (const { id } of cards) {
+    // Primero el bloqueo y después la suma: otra devolución simultánea ya se ve.
+    await lockCard(tx, eq(giftCards.id, id));
+    const [{ net }] = await tx
+      .select({ net: sql<number>`coalesce(sum(${giftCardMovements.amount}), 0)::int` })
+      .from(giftCardMovements)
+      .where(and(onlyUses, eq(giftCardMovements.giftCardId, id)));
+    if (net < 0) await tx.insert(giftCardMovements).values({ giftCardId: id, kind: "devolucion", amount: -net, ...use });
+  }
+}
+
+// Anular (se devolvió la plata o se cargó mal): solo si no hay nada usado.
+export async function voidGiftCard(tx: Tx, id: string, reason: string) {
+  const card = await lockCard(tx, eq(giftCards.id, id));
+  if (!card) throw new GiftCardError("La gift card no existe.");
+  if (card.voidedAt) throw new GiftCardError("La gift card ya está anulada.");
+  if (card.activatedAt) {
+    const balance = await balanceIn(tx, id);
+    if (balance !== card.amount) throw new GiftCardError("No se puede anular: ya se usó una parte del saldo.");
+    await tx.insert(giftCardMovements).values({ giftCardId: id, kind: "anulacion", amount: -balance });
+  }
+  const [voided] = await tx
+    .update(giftCards)
+    .set({ voidedAt: new Date(), voidReason: reason })
+    .where(eq(giftCards.id, id))
+    .returning();
+  return voided;
+}
+
+// ---------- Lectura (panel) ----------
+
+export type GiftCardStatus = "pendiente" | "activa" | "agotada" | "anulada";
+
+export function giftCardStatus(card: Pick<GiftCard, "activatedAt" | "voidedAt">, balance: number): GiftCardStatus {
+  if (card.voidedAt) return "anulada";
+  if (!card.activatedAt) return "pendiente";
+  return balance > 0 ? "activa" : "agotada";
+}
+
+export const GIFT_CARDS_PER_PAGE = 50;
+
+const balance = sql<number>`coalesce((select sum(m.amount) from gift_card_movements m where m.gift_card_id = "gift_cards"."id"), 0)::int`;
+
+const STATUS_WHERE: Record<GiftCardStatus, SQL | undefined> = {
+  pendiente: and(isNull(giftCards.activatedAt), isNull(giftCards.voidedAt)),
+  activa: and(isNull(giftCards.voidedAt), gt(balance, 0)),
+  agotada: and(isNotNull(giftCards.activatedAt), isNull(giftCards.voidedAt), eq(balance, 0)),
+  anulada: isNotNull(giftCards.voidedAt),
+};
+
+export async function listGiftCards({ q, status, page }: { q: string; status: GiftCardStatus | null; page: number }) {
+  // strpos y no LIKE: lo escrito se busca tal cual, sin comodines.
+  const contains = (column: AnyPgColumn) => sql`strpos(lower(${column}), ${q.toLowerCase()}) > 0`;
+  const code = normalizeGiftCardCode(q);
+  const search = q
+    ? sql`(${sql.join(
+        [
+          ...[giftCards.buyerName, giftCards.buyerEmail, giftCards.recipientName, giftCards.recipientEmail].map(contains),
+          ...(code ? [sql`strpos(${giftCards.code}, ${code}) > 0`] : []),
+        ],
+        sql` or `,
+      )})`
+    : undefined;
+  const where = and(search, status ? STATUS_WHERE[status] : undefined);
+  const [rows, [{ total }]] = await Promise.all([
+    db
+      .select({ card: giftCards, balance })
+      .from(giftCards)
+      .where(where)
+      .orderBy(desc(giftCards.createdAt), desc(giftCards.id))
+      .limit(GIFT_CARDS_PER_PAGE)
+      .offset((page - 1) * GIFT_CARDS_PER_PAGE),
+    db.select({ total: sql<number>`count(*)::int` }).from(giftCards).where(where),
+  ]);
+  return { rows, total };
+}
+
+// Plata ya cobrada en gift cards que todavía no se usó.
+export async function outstandingBalance() {
+  const [row] = await db.select({ total: sql<number>`coalesce(sum(${giftCardMovements.amount}), 0)::int` }).from(giftCardMovements);
+  return row.total;
+}
+
+export async function getGiftCardDetail(id: string) {
+  const [row] = await db
+    .select({ card: giftCards, balance, orderNumber: orders.number })
+    .from(giftCards)
+    .leftJoin(orders, eq(orders.id, giftCards.orderId))
+    .where(eq(giftCards.id, id))
+    .limit(1);
+  if (!row) return null;
+  const movements = await db
+    .select({ movement: giftCardMovements, orderNumber: orders.number, tableName: tableSessions.tableName })
+    .from(giftCardMovements)
+    .leftJoin(orders, eq(orders.id, giftCardMovements.orderId))
+    .leftJoin(tableSessions, eq(tableSessions.id, giftCardMovements.sessionId))
+    .where(eq(giftCardMovements.giftCardId, id))
+    .orderBy(asc(giftCardMovements.createdAt), asc(giftCardMovements.id));
+  return { ...row, movements };
+}

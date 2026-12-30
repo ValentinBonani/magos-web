@@ -391,6 +391,20 @@ Pasos:
 - Prueba automática de la interfaz (con datos de prueba) OK.
 - ✅ Prueba del dueño en local (2026-12-29): OK. Subido a GitHub (deploy a producción).
 
+### Gift cards · 🟡 en curso (2026-12-30; requerimientos: "Gift cards")
+- 🟡 1. Base y panel (migración `0029_gift_cards`, aplicada): `gift_cards` y
+  `gift_card_movements` (el saldo es la suma de los movimientos); lógica en
+  `src/lib/gift-cards.ts` (todo recibe la transacción de quien llama y bloquea la gift card).
+  `/admin/gift-cards`: buscar, filtrar, ver saldo y movimientos, mandar por email, anular si
+  no se usó. Montos y límites en Configuración. Prueba automática (20 casos) OK; falta probar
+  dos usos simultáneos (con la etapa 2). ⬜ Prueba del dueño.
+- ⬜ 2. Local: venderla en Mostrador; usarla en Mostrador y Mesas (medio de pago
+  `giftcard`); Caja, Cuentas (no contarla como banco: hoy va todo lo que no es efectivo) y
+  Estadísticas. Anular la gift card y su venta tienen que ir juntas.
+- ⬜ 3. Venta web: página `/gift-card`, pago, emails y envío programado.
+- ⬜ 4. Uso en la web: código en el checkout, pago combinado y devolución del saldo. Se
+  publica junto con la 3. Actualizar el texto del email (hoy dice que se usa en el local).
+
 ## Después del lanzamiento
 - Envíos a todo el país (cuando se elija la empresa de correo).
 - Eventos (próximos arriba, pasados abajo).

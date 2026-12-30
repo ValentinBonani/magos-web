@@ -303,6 +303,10 @@ export const settings = pgTable(
     whatsappButton: boolean("whatsapp_button").notNull().default(true),
     // Franja "Web en construcción" arriba de todo en la tienda.
     constructionBanner: boolean("construction_banner").notNull().default(true),
+    // Gift cards: montos sugeridos (los botones) y límites del monto libre, en pesos.
+    giftCardAmounts: integer("gift_card_amounts").array().notNull().default(sql`'{20000,50000,100000}'::integer[]`),
+    giftCardMin: integer("gift_card_min").notNull().default(10000),
+    giftCardMax: integer("gift_card_max").notNull().default(300000),
     // Email diario de stock bajo: último día enviado (AAAA-MM-DD, hora de Argentina) y
     // productos que figuraban, para avisar solo cuando hay alguno nuevo.
     lowStockReportDay: text("low_stock_report_day"),
@@ -314,6 +318,7 @@ export const settings = pgTable(
       "settings_discounts_range",
       sql`${t.transferDiscountPercent} between 0 and 90 and ${t.cashDiscountPercent} between 0 and 90`,
     ),
+    check("settings_gift_card_range", sql`${t.giftCardMin} > 0 and ${t.giftCardMin} <= ${t.giftCardMax}`),
   ],
 ).enableRLS();
 
@@ -760,3 +765,70 @@ export const productRequests = pgTable(
 ).enableRLS();
 
 export type ProductRequest = typeof productRequests.$inferSelect;
+
+// ---------- Gift cards ----------
+
+// Se compran por un monto y valen lo mismo; no vencen. La fila se crea con la compra (para
+// guardar la dedicatoria y a quién se manda) y se activa al acreditarse el pago: recién ahí
+// tiene código y saldo. El saldo es la suma de sus movimientos (ver src/lib/gift-cards.ts).
+export const giftCards = pgTable(
+  "gift_cards",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Código para usarla, normalizado (sin guiones). Vacío hasta que se activa.
+    code: text("code").unique(),
+    // Token secreto del link para verla.
+    token: text("token").notNull().unique(),
+    amount: integer("amount").notNull(),
+    // Pedido o venta del mostrador con que se compró.
+    orderId: uuid("order_id").references(() => orders.id, { onDelete: "set null" }),
+    // En el mostrador, los datos de quién compra y quién recibe son opcionales.
+    buyerName: text("buyer_name").notNull().default(""),
+    buyerEmail: text("buyer_email").notNull().default(""),
+    recipientName: text("recipient_name").notNull().default(""),
+    recipientEmail: text("recipient_email").notNull().default(""),
+    message: text("message").notNull().default(""),
+    // Cuándo mandársela al agasajado (vacío = apenas se activa) y cuándo se le mandó.
+    sendAt: timestamp("send_at", { withTimezone: true }),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    activatedAt: timestamp("activated_at", { withTimezone: true }),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidReason: text("void_reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("gift_cards_order_idx").on(t.orderId),
+    index("gift_cards_created_at_idx").on(t.createdAt),
+    check("gift_cards_amount_positive", sql`${t.amount} > 0`),
+    check("gift_cards_code_when_active", sql`(${t.code} is null) = (${t.activatedAt} is null)`),
+  ],
+).enableRLS();
+
+// amount con signo: la carga y las devoluciones suman; los usos y la anulación restan.
+export const GIFT_CARD_MOVEMENT_KINDS = ["carga", "uso", "devolucion", "anulacion"] as const;
+export type GiftCardMovementKind = (typeof GIFT_CARD_MOVEMENT_KINDS)[number];
+export const giftCardMovementKindEnum = pgEnum("gift_card_movement_kind", GIFT_CARD_MOVEMENT_KINDS);
+
+export const giftCardMovements = pgTable(
+  "gift_card_movements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    giftCardId: uuid("gift_card_id")
+      .notNull()
+      .references(() => giftCards.id, { onDelete: "restrict" }),
+    kind: giftCardMovementKindEnum("kind").notNull(),
+    amount: integer("amount").notNull(),
+    // Dónde se usó (o de dónde volvió): un pedido o venta, o una mesa.
+    orderId: uuid("order_id").references(() => orders.id, { onDelete: "set null" }),
+    sessionId: uuid("session_id").references(() => tableSessions.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("gift_card_movements_card_idx").on(t.giftCardId),
+    index("gift_card_movements_order_idx").on(t.orderId),
+    index("gift_card_movements_session_idx").on(t.sessionId),
+    check("gift_card_movements_sign", sql`(${t.kind} in ('carga', 'devolucion')) = (${t.amount} > 0) and ${t.amount} <> 0`),
+  ],
+).enableRLS();
+
+export type GiftCard = typeof giftCards.$inferSelect;

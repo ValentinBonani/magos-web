@@ -204,6 +204,13 @@
       "when": 1798297571275,
       "tag": "0028_analytics_diario",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798638513731,
+      "tag": "0029_gift_cards",
+      "breakpoints": true
     }
   ]
 }

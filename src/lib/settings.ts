@@ -11,6 +11,9 @@ export async function getSettings() {
       cashDiscountPercent: 15,
       whatsappButton: true,
       constructionBanner: true,
+      giftCardAmounts: [20000, 50000, 100000],
+      giftCardMin: 10000,
+      giftCardMax: 300000,
       lowStockReportDay: null,
       lowStockReportIds: [],
     }

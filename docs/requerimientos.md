@@ -1,7 +1,7 @@
 # Requerimientos — Magos del Sur (tienda online)
 
 Documento vivo. Se va completando a medida que se definen los requerimientos.
-Última actualización: 2026-12-12
+Última actualización: 2026-12-30
 
 ## Resumen
 
@@ -505,6 +505,32 @@ quien vuelve otro día. Sin email semanal.
   stock, 10 visitas o más y 0 vendidos en el período, web y local); la ficha del producto
   en el panel resume visitas, carrito y ventas de 30 días.
 - **Límite conocido:** no se puede unir una visita web con una compra en el local.
+
+### Gift cards (definido 2026-12-30)
+Para regalar: sirve para cualquier compra, en la web o en el local (Mostrador y Mesas).
+- **Dónde se compra:** en la web (Mercado Pago o transferencia) y en el mostrador (efectivo,
+  transferencia o tarjeta). No se puede comprar una gift card con otra.
+- **Montos:** sugeridos ($20.000, $50.000 y $100.000) o libre entre $10.000 y $300.000. Se
+  cambian desde Configuración.
+- **Se paga $X y vale $X:** sin descuento por medio de pago al comprarla. Al usarla en
+  productos, esa parte lleva el descuento de transferencia vigente; el resto, el del medio
+  con que se pague. En mesas y consumibles, sin descuento.
+- **No vence.** Lo que sobra queda como saldo; no se da vuelto en efectivo.
+- **Entrega:** email al comprador (con link para reenviar) y, si lo carga, al agasajado, con
+  dedicatoria y fecha de envío opcional. Sin tarjeta impresa.
+- **Activación:** el código se genera recién con el pago acreditado (con transferencia,
+  cuando se confirma el comprobante).
+- **Pago combinado en la web**, también con efectivo al retirar: el saldo queda tomado al
+  hacer el pedido y vuelve si el pedido vence o se cancela.
+- **Cancelación:** se devuelve la plata solo si no se usó nada; si se usó, queda el saldo.
+- **Estadísticas:** la venta cuenta al comprarla; la ganancia, al usarla. "Más vendidos" y
+  Reposición cuentan el producto al usarla. La plata entra a la caja o al banco una sola vez,
+  al comprarla.
+- **Factura:** al comprarla. En el resumen del día, lo pagado con gift card va aparte, sin
+  sumar, para no facturarlo dos veces.
+- **Eventos pagos:** se cobran como un tipo de turno especial en Mesas, así que se pueden
+  pagar con gift card.
+- **Seguridad:** código de 12 caracteres al azar; captcha y límite de intentos en la web.
 
 ### Funcionalidades a futuro (no para el lanzamiento)
 - Aviso automático de los Encargos cuando se carga stock del producto.

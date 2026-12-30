@@ -4,6 +4,7 @@ import { blockedContacts } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { BlockedList } from "./blocked-list";
+import { GiftCardSettingsForm } from "./gift-card-settings-form";
 import { SettingsForm } from "./settings-form";
 
 export default async function SettingsPage() {
@@ -28,6 +29,21 @@ export default async function SettingsPage() {
           cashDiscountPercent={settings.cashDiscountPercent}
           whatsappButton={settings.whatsappButton}
           constructionBanner={settings.constructionBanner}
+        />
+      </div>
+
+      <div className="space-y-4">
+        <div>
+          <h2 className="text-xl font-semibold">Gift cards</h2>
+          <p className="text-sm text-muted-foreground">
+            Montos para elegir al comprar una gift card, y entre cuánto y cuánto puede ser si
+            se escribe otro monto. Las que ya se vendieron no cambian.
+          </p>
+        </div>
+        <GiftCardSettingsForm
+          amounts={settings.giftCardAmounts}
+          min={settings.giftCardMin}
+          max={settings.giftCardMax}
         />
       </div>
 

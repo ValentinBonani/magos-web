@@ -43,6 +43,52 @@ export async function saveSettings(_prev: SettingsState, formData: FormData): Pr
   return { ok: true };
 }
 
+// ---------- Gift cards ----------
+
+const pesos = (label: string) =>
+  z.coerce
+    .number({ error: `${label}: ingresá un número.` })
+    .int(`${label}: sin centavos.`)
+    .min(1000, `${label}: como mínimo $1.000.`)
+    .max(10_000_000, `${label}: es demasiado alto.`);
+
+const giftCardSchema = z
+  .object({
+    giftCardAmounts: z
+      .array(pesos("Montos sugeridos"))
+      .min(1, "Poné al menos un monto sugerido.")
+      .max(6, "Hasta 6 montos sugeridos.")
+      .transform((list) => [...new Set(list)].sort((a, b) => a - b)),
+    giftCardMin: pesos("Mínimo"),
+    giftCardMax: pesos("Máximo"),
+  })
+  .refine((v) => v.giftCardMin <= v.giftCardMax, "El mínimo no puede ser mayor que el máximo.")
+  .refine(
+    (v) => v.giftCardAmounts.every((a) => a >= v.giftCardMin && a <= v.giftCardMax),
+    "Los montos sugeridos tienen que estar entre el mínimo y el máximo.",
+  );
+
+export async function saveGiftCardSettings(_prev: SettingsState, formData: FormData): Promise<SettingsState> {
+  await requireAdmin();
+  const parsed = giftCardSchema.safeParse({
+    // "20.000, 50.000" o uno por espacio: el punto es de miles.
+    giftCardAmounts: String(formData.get("giftCardAmounts") ?? "")
+      .replace(/[.$]/g, "")
+      .split(/[\s,;]+/)
+      .filter(Boolean),
+    giftCardMin: formData.get("giftCardMin"),
+    giftCardMax: formData.get("giftCardMax"),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+
+  await db
+    .insert(settings)
+    .values({ id: 1, ...parsed.data })
+    .onConflictDoUpdate({ target: settings.id, set: parsed.data });
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
 // ---------- Contactos bloqueados ----------
 
 export type BlockState = { error?: string; ok?: string };
